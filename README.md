@@ -42,7 +42,7 @@ Python, Pydantic, SQLite, BM25, hashed embeddings, Reciprocal Rank Fusion, pytes
 
 ## Try it
 
-There is no server or CLI yet. The engine is a Python library.
+The engine is a Python library, with a stdio MCP server for coding agents (see below).
 
 ```python
 from memory_engine import MemoryEngine
@@ -97,10 +97,28 @@ print(hits[0].memory.content)
 
 The default embedder matches words, not meaning. Include likely query terms in the memory, or plug in a real `Embedder` later.
 
+### MCP (for coding agents)
+
+A stdio MCP server (`python -m memory_engine.mcp_server`, or `memory-engine-mcp` after `pip install .`) exposes three tools: `remember`, `recall`, and `correct`. No extra dependencies. Client config:
+
+```json
+{
+  "mcpServers": {
+    "memory": {
+      "command": "python",
+      "args": ["-m", "memory_engine.mcp_server"],
+      "env": { "MEMORY_ENGINE_DB": "memory.db", "MEMORY_ENGINE_PROJECT": "my-project" }
+    }
+  }
+}
+```
+
+Env vars: `MEMORY_ENGINE_DB` (default `memory.db`), `MEMORY_ENGINE_AGENT`, `MEMORY_ENGINE_PROJECT`. The default agent/project lane is reused across restarts, so memories persist between client sessions.
+
 ## Limits
 
 - The default embedder is lexical. It does not match paraphrases or synonyms.
-- There is no server, CLI, or MCP adapter yet; use the Python library.
+- There is a stdio MCP server, but no HTTP server or CLI yet.
 - Expiry is enforced only when `evict_expired()` is called.
 - Expired memories are marked, not deleted. There is no purge operation.
 - Access control is cooperative: a local process can open the SQLite file directly.
@@ -111,4 +129,4 @@ What should be remembered, how it should be represented, how agents share it saf
 
 ## Status
 
-Work in progress. All six planned V1 components are implemented and dogfooded across sessions and a restart: working memory, episodic compression, semantic recall, importance scoring, TTL eviction, and session close. Next is an MCP or local HTTP adapter, then a real local embedder and an evaluation harness.
+Work in progress. All six planned V1 components are implemented and dogfooded across sessions and a restart: working memory, episodic compression, semantic recall, importance scoring, TTL eviction, and session close. A stdio MCP adapter (`python -m memory_engine.mcp_server`) exposes remember/recall/correct to coding agents. Next is a real local embedder and an evaluation harness; an HTTP adapter remains open.

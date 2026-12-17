@@ -8,6 +8,9 @@ version = "0.1.0"
 description = "Persistent, tiered memory for AI agents."
 readme = "README.md"
 requires-python = ">=3.11"
+
+[project.scripts]
+memory-engine-mcp = "memory_engine.mcp_server:main"
 dependencies = [
     "numpy>=1.26",
     "pydantic>=2.7",
