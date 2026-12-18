@@ -1,20 +1,18 @@
 # Three-Tier Memory Engine
 
-I'm trying to give AI agents memory that persists across interactions and sessions.
+Agents are capable and almost completely amnesiac.
 
-Agents accumulate material as they work: observations, decisions, failures, things learned along the way. Some of it matters later. Most of it disappears when a session ends, and what remains gets harder to retrieve as context grows. This project is an attempt at a reusable memory layer for multiple agents, one that treats stored information as something with a lifecycle.
+Every session starts from zero. The agent re-reads the same files, re-derives the same conclusions, and makes some of the same mistakes. It can be very smart for an hour and learn nothing over a year.
 
-## Tiers
+I think this matters more than it looks. Intelligence compounds when experience accumulates. Without memory, it doesn't. It just repeats.
 
-Memory is divided by how long it stays useful.
+This project is a small attempt at the missing layer: memory that persists across sessions, with a lifecycle. Some things are needed only for the current task. Some are worth recording as episodes. A few become durable facts. The tiers are just that distinction made explicit:
 
-**Working memory** holds what the current task needs, including intermediate state.
+- **Working** — what the current task needs now.
+- **Episodic** — what happened.
+- **Semantic** — what is true, and worth carrying forward.
 
-**Episodic memory** records what happened: interactions, events, decisions, outcomes.
-
-**Semantic memory** is the durable layer, holding facts, concepts, and relationships extracted from experience.
-
-The engine manages movement between these tiers and enforces expiration when the application asks.
+Nothing here is autonomous. The application decides what deserves to be remembered. The engine handles storage, retrieval, correction, and expiry.
 
 ## Direction
 
@@ -26,11 +24,13 @@ Updates, conflicts, provenance, and expiration belong in the model from the star
 
 ## What would make this useful
 
-I want an agent's tenth session on a project to go better because of the first nine. It should need fewer corrections and spend less time rediscovering things we already worked out. That's what I want to measure, not how much it can store.
+The test is simple. An agent's tenth session on a project should go better than its first because of the first nine. Fewer corrections. Less rediscovery. Less time spent re-deriving things already worked out.
 
-The risk is that it gets better at repeating its mistakes. An incorrect assumption saved in one session can become the starting point for the next five. If another agent copies it, it can start to look independently confirmed.
+That is what I want to measure. Not how much it can store.
 
-So I want to test corrections across sessions, too. Tell the agent it was wrong, start a new session, and see whether it still makes the same mistake.
+Memory cuts both ways, though. A wrong assumption saved in one session becomes the starting point for the next five. If another agent copies it, it can start to look independently confirmed. I think the interesting test is the correction: tell the agent it was wrong, start a new session, and see whether it still makes the same mistake.
+
+Most memory systems optimize for not forgetting. I suspect the harder and more important problem is correcting.
 
 ## Shape
 
@@ -129,4 +129,6 @@ What should be remembered, how it should be represented, how agents share it saf
 
 ## Status
 
-Work in progress. All six planned V1 components are implemented and dogfooded across sessions and a restart: working memory, episodic compression, semantic recall, importance scoring, TTL eviction, and session close. A stdio MCP adapter (`python -m memory_engine.mcp_server`) exposes remember/recall/correct to coding agents. Next is a real local embedder and an evaluation harness; an HTTP adapter remains open.
+Work in progress. The core loop works across sessions and restarts: working memory, episodic compression, semantic recall, importance scoring, TTL eviction, corrections with provenance. A stdio MCP server exposes `remember`, `recall`, and `correct` to coding agents.
+
+The embedding is still lexical — it matches words, not meaning — and there is no eval harness yet. Those are the next things. The direction seems right. The hard part is proving the tenth session is actually better than the first.
