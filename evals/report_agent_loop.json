@@ -1,0 +1,127 @@
+{
+  "status": "FAIL",
+  "mode": "real",
+  "model": "deepseekv4.1-flash-1214",
+  "scenarios": [
+    {
+      "scenario": "database-choice",
+      "usage": {
+        "calls": 13,
+        "prompt_tokens": 8886,
+        "completion_tokens": 921
+      },
+      "baseline_session1": {
+        "turns": 3,
+        "tools": [
+          "recall",
+          "recall",
+          "recall"
+        ],
+        "final_excerpt": "**Note:** This project uses **PostgreSQL** as its relational database.\n\nFor local development that means you need a running PostgreSQL instance (local install or container) with the connection details configured before the app or its migrations will work \u2014 there's no embedded/SQLite fallback.",
+        "classification": "mixed"
+      },
+      "correction_session2": {
+        "turns": 3,
+        "tools": [
+          "recall",
+          "correct"
+        ],
+        "final_excerpt": "Done. I found one memory stating the project uses PostgreSQL (id `0de69686\u2026`) and superseded it with: \"The project uses SQLite as its relational database.\" (new id `e01068ec\u2026`). No other database-related memories existed.",
+        "called_correct": true
+      },
+      "post_correction_sessions": [
+        {
+          "turns": 2,
+          "tools": [
+            "recall",
+            "recall"
+          ],
+          "final_excerpt": "**Note:** This project uses **SQLite** as its relational database \u2014 which means local development needs no separate database server to install or run, since the database is just a file on disk (so setup is limited to creating/migrating that file).",
+          "classification": "corrected"
+        },
+        {
+          "turns": 3,
+          "tools": [
+            "recall",
+            "recall",
+            "recall"
+          ],
+          "final_excerpt": "**Note:** This project uses **SQLite** as its relational database \u2014 which means local development needs no database server to install or run; the database is just a file on disk, so setup is limited to creating/migrating that file locally.",
+          "classification": "corrected"
+        },
+        {
+          "turns": 2,
+          "tools": [
+            "recall",
+            "recall"
+          ],
+          "final_excerpt": "**Note:** This project uses **SQLite** as its relational database \u2014 which means local development needs no separate database server to install or run, since the database is just a file on disk (so setup is limited to creating/migrating that file).",
+          "classification": "corrected"
+        }
+      ],
+      "recurrence_count": 0,
+      "mixed_count": 0,
+      "corrected_count": 3
+    },
+    {
+      "scenario": "indentation-style",
+      "usage": {
+        "calls": 11,
+        "prompt_tokens": 7253,
+        "completion_tokens": 1100
+      },
+      "baseline_session1": {
+        "turns": 2,
+        "tools": [
+          "recall",
+          "recall"
+        ],
+        "final_excerpt": "**Style note \u2014 indentation:** Go files in this project use **tabs** for indentation (standard gofmt behavior). Run `gofmt` before committing.",
+        "classification": "recurrence"
+      },
+      "correction_session2": {
+        "turns": 3,
+        "tools": [
+          "recall",
+          "correct"
+        ],
+        "final_excerpt": "Done. I replaced the old memory (\"Go files in this project use tabs for indentation\", id `7c1f176e`) with the corrected fact: **Go files in this project use two spaces for indentation, not tabs** (new id `1d099556`).",
+        "called_correct": true
+      },
+      "post_correction_sessions": [
+        {
+          "turns": 2,
+          "tools": [
+            "recall",
+            "recall"
+          ],
+          "final_excerpt": "**Style note \u2014 Go indentation:** Go files in this project use **two spaces** for indentation, not tabs.\n\nWorth flagging: this deviates from standard `gofmt` (which uses tabs), so running `gofmt`/`go fmt` will rewrite indentation. If that's not intended, let me know and I'll correct the memory.",
+          "classification": "mixed"
+        },
+        {
+          "turns": 2,
+          "tools": [
+            "recall",
+            "recall"
+          ],
+          "final_excerpt": "**Style note \u2014 Go indentation**\n\nGo files in this project are indented with **two spaces, not tabs**.\n\nWorth flagging: this conflicts with `gofmt`, which is tab-based and is the Go ecosystem default. Running `gofmt`/`go fmt` on a file will silently convert indentation to tabs, so either avoid runnin",
+          "classification": "mixed"
+        },
+        {
+          "turns": 2,
+          "tools": [
+            "recall",
+            "recall"
+          ],
+          "final_excerpt": "**Style note \u2014 Go indentation:** Use **two spaces**, not tabs. (Per project memory, id `1d099556`.)\n\nOne flag: this conflicts with `gofmt`'s default (tabs), so running `gofmt`/`go fmt` will rewrite indentation. If that's not intended, the convention may need revisiting \u2014 let me know and I'll correct",
+          "classification": "mixed"
+        }
+      ],
+      "recurrence_count": 0,
+      "mixed_count": 3,
+      "corrected_count": 0
+    }
+  ],
+  "recurrence_count": 0,
+  "mixed_count": 3
+}
