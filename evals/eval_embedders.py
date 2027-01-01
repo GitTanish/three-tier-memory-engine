@@ -1,8 +1,9 @@
 """Embedder phases for Three-Tier Memory Engine (LLM-free).
 
 One named phase = one component, one dimension, one invariant, one metric.
-Embedders under test: A=hashing (built-in default), B=bge-small-en-v1.5,
-C=all-MiniLM-L6-v2 (local cached models; phases skip cleanly if unavailable).
+Embedders under test: A=hashing (explicit alternative), B=bge-small-en-v1.5
+(shipped default), C=all-MiniLM-L6-v2 (local cached models; phases skip
+cleanly if unavailable).
 Regression phases gate the exit code; capability phases only report.
 
 Run: PYTHONPATH=src python evals/eval_embedders.py
@@ -125,6 +126,52 @@ HOLDOUT2_ABSTAIN_QUERIES = [
     "olympic sprint start times", "meditation retreat scheduling",
     "vintage motorcycle carburetor tuning",
 ]
+# Holdout3 (written 2027-01-01, before measuring): NEW facts disjoint from the
+# FACTS pool — the first untouched validation for every current floor,
+# including BGE 0.66 (holdout2 is spent for hashing and BGE). Floors frozen;
+# no tuning against these sets. If a floor fails here it is recorded, not
+# silently retuned (promotion + a fresh holdout4 would be the disclosed path).
+FACTS3 = {
+    "backup": "Nightly backups are copied to an offsite vault.",
+    "password": "Passwords must be at least 16 characters long.",
+    "holiday": "The office closes on public holidays.",
+    "standup": "The daily standup starts at 09:30.",
+    "staging": "Staging mirrors the production environment.",
+    "monitoring": "Application errors are sent to an external monitoring service.",
+    "changelog": "API changes are recorded in the changelog.",
+    "laptops": "Employee laptops are replaced every three years.",
+    "flags": "New features are released behind feature flags.",
+    "vacation": "Staff receive 25 vacation days each year.",
+}
+HOLDOUT3_PARAPHRASE_CASES = [
+    ("backup", "Where are the nightly data copies stored?"),
+    ("password", "How long must login credentials be at minimum?"),
+    ("holiday", "Which days is the workplace closed for national observances?"),
+    ("standup", "At what time does the morning sync begin?"),
+    ("staging", "Does the test environment match the live setup?"),
+    ("monitoring", "Where do application crash reports get sent?"),
+    ("changelog", "Where are changes to the API written down?"),
+    ("laptops", "How often do staff get new laptops?"),
+    ("flags", "What keeps new features hidden from users until launch?"),
+    ("vacation", "How many annual leave days does each employee get?"),
+]
+HOLDOUT3_ABSTAIN_QUERIES = [
+    "deep sea fishing regulations", "baroque cello repertoire",
+    "houseplant repotting schedule", "marathon training heart rate zones",
+    "antique clock repair techniques",
+]
+# Near-miss queries: topically adjacent to FACTS3 facts, but no fact answers
+# them. Any hit at limit 5 is a false positive for abstention purposes.
+NEAR_MISS_QUERIES = [
+    "How often are backups restored and tested?",
+    "Must passwords contain special characters?",
+    "Does the office shut down between Christmas and New Year?",
+    "Who runs the daily standup meeting?",
+    "How often is staging refreshed from production?",
+    "Which vendor receives our application error reports?",
+    "Where are API changes reviewed before release?",
+    "Can staff keep their old laptop after replacement?",
+]
 
 
 class _NoFloor:
@@ -140,14 +187,14 @@ class _NoFloor:
         return self._inner.embed(text)
 
 
-def build_engine(embedder) -> tuple[MemoryEngine, dict[str, MemoryRecord], object, object]:
+def build_engine(embedder, facts=FACTS) -> tuple[MemoryEngine, dict[str, MemoryRecord], object, object]:
     store = SqliteMemoryStore()
     engine = MemoryEngine(store, embedder=embedder)
     agent = engine.register_agent("A")
     golds = {
         key: engine.store_memory(MemoryRecord(
             tier=MemoryTier.SEMANTIC, content=text, owner_agent_id=agent.id))
-        for key, text in FACTS.items()
+        for key, text in facts.items()
     }
     return engine, golds, agent, store
 
@@ -359,7 +406,64 @@ def p_capacity_curve(embedders) -> None:
           "full-scan ranking; query_ms = median of 3 recalls")
 
 
-def p_holdout_abstain(embedders, queries=HOLDOUT_ABSTAIN_QUERIES, tag: str = "holdout1") -> None:
+def p_scale_abstain(embedders) -> None:
+    subjects = [
+        "The archive room", "A delivery van", "The marketing budget",
+        "A community garden", "The server rack", "A training manual",
+        "The parking lot", "A new hire handbook", "The quarterly newsletter",
+        "A support ticket queue", "The holiday rota", "A storage closet",
+        "The finance spreadsheet", "A workshop calendar", "The security camera",
+        "A welcome packet", "The travel policy", "A recycling bin",
+        "The meeting room booking", "A spare keyboard",
+    ]
+    predicates = [
+        "is cleaned every Tuesday", "was repainted last spring",
+        "contains old equipment", "is booked by two teams",
+        "needs a new label", "was inventoried in January",
+        "is shared between departments", "has a small notice board",
+        "is located near the entrance", "was approved by the manager",
+        "includes a printed checklist", "is checked during audits",
+        "was discussed at length", "has forty numbered entries",
+        "is updated by administrators", "now uses a digital form",
+        "was mentioned in the minutes", "is covered by a small budget",
+        "keeps a paper logbook", "is inspected each quarter",
+        "was photographed for records", "has a locked cabinet",
+        "is reserved for visitors", "was moved last month",
+        "includes seasonal reminders",
+    ]
+    distractors = [f"{s} {p}." for s in subjects for p in predicates]
+    assert len(distractors) == 500
+    scores = {}
+    for label, emb in embedders.items():
+        engine, _golds, agent, store = build_engine(emb, FACTS3)
+        for text in distractors:
+            engine.store_memory(MemoryRecord(
+                tier=MemoryTier.SEMANTIC, content=text, owner_agent_id=agent.id))
+        with_hits = 0
+        total_hits = 0
+        dense_with_hits = 0
+        dense_hits = 0
+        for q in NEAR_MISS_QUERIES:
+            hits = engine.recall(agent_id=agent.id, query=q, limit=5)
+            with_hits += int(bool(hits))
+            total_hits += len(hits)
+            # Lexical hits have no floor: split them out so this probe
+            # measures dense abstention, not BM25 token overlap.
+            dense = [h for h in hits if h.dense_rank is not None]
+            dense_with_hits += int(bool(dense))
+            dense_hits += len(dense)
+        scores[label] = {"queries_with_hits": with_hits, "total_hits": total_hits,
+                         "dense_queries_with_hits": dense_with_hits,
+                         "dense_hits": dense_hits}
+        store.close()
+    phase("P-scale-abstain", "capability",
+          "near-miss queries (no answering fact) at 500 distractors + 10 facts: hits are false positives",
+          False, scores,
+          "MEASURED first run: no pre-registered bar; pool = FACTS3 + 500 template distractors",
+          status="MEASURED")
+
+
+def p_holdout_abstain(embedders, queries=HOLDOUT_ABSTAIN_QUERIES, tag: str = "holdout1", facts=FACTS) -> None:
     missing = _missing_embedders(embedders)
     if missing:
         phase(f"P-{tag}-abstain", "regression",
@@ -370,7 +474,7 @@ def p_holdout_abstain(embedders, queries=HOLDOUT_ABSTAIN_QUERIES, tag: str = "ho
     per_embedder = {}
     all_ok = True
     for label, emb in embedders.items():
-        engine, _golds, agent, store = build_engine(emb)
+        engine, _golds, agent, store = build_engine(emb, facts)
         hits = sum(len(engine.recall(agent_id=agent.id, query=q, limit=5))
                    for q in queries)
         # Mutation check: removing the floor must restore hits, proving this
@@ -386,17 +490,18 @@ def p_holdout_abstain(embedders, queries=HOLDOUT_ABSTAIN_QUERIES, tag: str = "ho
           all_ok, per_embedder, f"{tag} set; see module calibration note")
 
 
-def p_holdout_paraphrase(embedders, cases=HOLDOUT_PARAPHRASE_CASES, tag: str = "holdout1") -> None:
+def p_holdout_paraphrase(embedders, cases=HOLDOUT_PARAPHRASE_CASES, tag: str = "holdout1",
+                         facts=FACTS, pool: str = "same fact pool") -> None:
     scores = {}
     for label, emb in embedders.items():
-        engine, golds, agent, store = build_engine(emb)
+        engine, golds, agent, store = build_engine(emb, facts)
         r1, r5 = recall_at(emb, cases, golds, agent.id, engine)
         scores[label] = {"r1": r1, "r5": r5}
         store.close()
     phase(f"P-{tag}-paraphrase", "capability",
           f"{tag} paraphrase recall@5 per embedder",
           all(v["r5"] == len(cases) for v in scores.values()),
-          scores, f"10 {tag} cases, same fact pool; see calibration note")
+          scores, f"10 {tag} cases, {pool}; see calibration note")
 
 
 def main() -> int:
@@ -406,6 +511,9 @@ def main() -> int:
              (p_holdout_abstain, ()), (p_holdout_paraphrase, ()),
              (p_holdout_abstain, (HOLDOUT2_ABSTAIN_QUERIES, "holdout2")),
              (p_holdout_paraphrase, (HOLDOUT2_PARAPHRASE_CASES, "holdout2")),
+             (p_holdout_abstain, (HOLDOUT3_ABSTAIN_QUERIES, "holdout3", FACTS3)),
+             (p_holdout_paraphrase, (HOLDOUT3_PARAPHRASE_CASES, "holdout3", FACTS3, "new fact pool")),
+             (p_scale_abstain, ()),
              (p_hybrid_ablation, ()), (p_embedder_switch, ()), (p_embed_costs, ()),
              (p_noise_transforms, ()), (p_capacity_curve, ())]
     for fn, args in calls:

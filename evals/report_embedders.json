@@ -149,6 +149,78 @@
       "detail": "10 holdout2 cases, same fact pool; see calibration note"
     },
     {
+      "phase": "P-holdout3-abstain",
+      "kind": "regression",
+      "invariant": "holdout unrelated queries return zero hits; no-floor mutation restores hits",
+      "ok": false,
+      "status": "FAIL",
+      "metric": {
+        "hashing": {
+          "holdout_hits": 0,
+          "no_floor_mutation_hits": 6
+        },
+        "bge": {
+          "holdout_hits": 0,
+          "no_floor_mutation_hits": 25
+        },
+        "minilm": {
+          "holdout_hits": 2,
+          "no_floor_mutation_hits": 24
+        }
+      },
+      "detail": "holdout3 set; see module calibration note"
+    },
+    {
+      "phase": "P-holdout3-paraphrase",
+      "kind": "capability",
+      "invariant": "holdout3 paraphrase recall@5 per embedder",
+      "ok": true,
+      "status": "PASS",
+      "metric": {
+        "hashing": {
+          "r1": 8,
+          "r5": 10
+        },
+        "bge": {
+          "r1": 10,
+          "r5": 10
+        },
+        "minilm": {
+          "r1": 10,
+          "r5": 10
+        }
+      },
+      "detail": "10 holdout3 cases, new fact pool; see calibration note"
+    },
+    {
+      "phase": "P-scale-abstain",
+      "kind": "capability",
+      "invariant": "near-miss queries (no answering fact) at 500 distractors + 10 facts: hits are false positives",
+      "ok": false,
+      "status": "MEASURED",
+      "metric": {
+        "hashing": {
+          "queries_with_hits": 8,
+          "total_hits": 32,
+          "dense_queries_with_hits": 0,
+          "dense_hits": 0
+        },
+        "bge": {
+          "queries_with_hits": 8,
+          "total_hits": 32,
+          "dense_queries_with_hits": 8,
+          "dense_hits": 11
+        },
+        "minilm": {
+          "queries_with_hits": 8,
+          "total_hits": 37,
+          "dense_queries_with_hits": 8,
+          "dense_hits": 31
+        }
+      },
+      "detail": "MEASURED first run: no pre-registered bar; pool = FACTS3 + 500 template distractors"
+    },
+    {
       "phase": "P-hybrid-ablation",
       "kind": "capability",
       "invariant": "per-channel paraphrase top-1: BM25 lexical vs dense cosine",
@@ -190,18 +262,18 @@
       "status": "MEASURED",
       "metric": {
         "hashing": {
-          "store_ms_per_record": 0.3,
-          "query_ms_at_200": 48.9,
+          "store_ms_per_record": 0.17,
+          "query_ms_at_200": 26.0,
           "runs": 3
         },
         "bge": {
-          "store_ms_per_record": 30.7,
-          "query_ms_at_200": 75.1,
+          "store_ms_per_record": 25.21,
+          "query_ms_at_200": 78.7,
           "runs": 3
         },
         "minilm": {
-          "store_ms_per_record": 12.52,
-          "query_ms_at_200": 64.1,
+          "store_ms_per_record": 15.67,
+          "query_ms_at_200": 71.4,
           "runs": 3
         }
       },
@@ -233,15 +305,15 @@
         },
         "100": {
           "recall@1": 1,
-          "query_ms": 11.5
+          "query_ms": 13.8
         },
         "1000": {
           "recall@1": 1,
-          "query_ms": 144.4
+          "query_ms": 128.6
         },
         "2000": {
           "recall@1": 1,
-          "query_ms": 224.5
+          "query_ms": 240.8
         }
       },
       "detail": "full-scan ranking; query_ms = median of 3 recalls"
@@ -264,12 +336,12 @@
     "minilm": 0.26
   },
   "regression_passed": 3,
-  "regression_total": 3,
+  "regression_total": 4,
   "regression_skipped": 0,
-  "capability_passed": 2,
-  "capability_total": 9,
-  "capability_measured": 2,
+  "capability_passed": 3,
+  "capability_total": 11,
+  "capability_measured": 3,
   "capability_skipped": 0,
   "errors": 0,
-  "dominant_bar": null
+  "dominant_bar": "P-holdout3-abstain"
 }

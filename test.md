@@ -1,6 +1,6 @@
 # Testing & Eval Rationale — Three-Tier Memory Engine
 
-Last updated: 2026-12-31. This file is the maintained record of *why* the
+Last updated: 2027-01-01. This file is the maintained record of *why* the
 tests/evals are shaped the way they are, what they do and do not prove, and
 the findings log. Machine-readable evidence lives in
 `evals/report_phases.json`, `evals/report_embedders.json`,
@@ -65,7 +65,8 @@ the pass counts):
   `status`, abstain holdouts include `_NoFloor` mutation checks that prove
   the grader can fail, token budget checks an independent word count,
   retrieval graded by gold memory IDs, report numbers reproduce a fresh run
-  (97 pytest, phases 13/13 regression, embedders 3/3 regression; 2026-12-31).
+  (97 pytest, phases 13/13 regression, embedders 3/4 regression — holdout3
+  caught a fresh MiniLM FP, 2027-01-01; see Findings).
 - **Found and fixed by this audit:** P-importance-recency and its pytest
   twin were tie-break-confounded — with the importance weight zeroed the
   phase still passed ~50% of runs (random UUID/rank ties), and the recency
@@ -87,7 +88,8 @@ the pass counts):
   still a 10-fact author-written pool, 5 abstain + 10 paraphrase queries per
   set, same author for data and thresholds; holdout2 is spent for hashing
   (dense-disable decided on its FP) and now for BGE (floor raise cost measured
-  on it post-hoc, below) so no fresh holdout exists for those changes;
+  on it post-hoc, below); holdout3 (2027-01-01) is the fresh set — BGE
+  passes it, MiniLM fails it (findings below);
   historical pre-fix failures are recorded as narrative, not
   archived failing reports; LoCoMo is retrieval-only (no answer scoring),
   two 2023 conversations per slice, text-only policy (image fields ignored);
@@ -120,15 +122,16 @@ P-importance-recency, P-mutation-sensitivity.
 Capability (3): P-paraphrase-recall, P-summary-tags-retrieval,
 P-scale-latency.
 
-### Embedder evals — `evals/eval_embedders.py` (12 phases)
+### Embedder evals — `evals/eval_embedders.py` (15 phases)
 
-Regression (3): P-abstain-threshold, P-holdout1-abstain, P-holdout2-abstain
-(holdout phases include the no-floor mutation check; all three SKIP — never
-PASS — if any expected embedder failed to load). Report records embedders,
-missing embedders, and configured floors.
-Capability (9): P-embed-ab, P-embed-discriminate, P-holdout1-paraphrase,
-P-holdout2-paraphrase, P-noise-transforms, P-embedder-switch (PASS),
-P-capacity-curve (PASS), P-hybrid-ablation (MEASURED), P-embed-costs (MEASURED).
+Regression (4): P-abstain-threshold, P-holdout1-abstain, P-holdout2-abstain,
+P-holdout3-abstain (holdout phases include the no-floor mutation check; all
+SKIP — never PASS — if any expected embedder failed to load). Report records
+embedders, missing embedders, and configured floors.
+Capability (11): P-embed-ab, P-embed-discriminate, P-holdout1-paraphrase,
+P-holdout2-paraphrase, P-holdout3-paraphrase (PASS), P-noise-transforms,
+P-embedder-switch (PASS), P-capacity-curve (PASS), P-hybrid-ablation
+(MEASURED), P-embed-costs (MEASURED), P-scale-abstain (MEASURED).
 Embedders: A=hashing (explicit alternative, no longer default),
 B=BAAI/bge-small-en-v1.5 (shipped default via `SentenceTransformerEmbedder`),
 C=all-MiniLM-L6-v2 — local HF cache, offline-capable, skip-clean if absent.
@@ -156,6 +159,8 @@ a text-only retrieval policy declared before measuring (below).
 | Calibration queries | 10 paraphrase + 5 unrelated-abstain |
 | Holdout1 queries | 10 paraphrase + 5 abstain (promoted to calibration 2026-12-29, see Findings) |
 | Holdout2 queries | 10 paraphrase + 5 abstain (untouched validation for bge/minilm floors; spent for hashing — its FP drove the dense-disable — and now spent for BGE floor 0.66, cost measured on it post-hoc) |
+| Holdout3 queries | 10 paraphrase + 5 abstain on 10 NEW facts (written 2027-01-01 before measuring; first untouched validation for BGE 0.66; MiniLM failed its abstain set) |
+| Near-miss queries | 8 adjacent-but-unanswered queries vs FACTS3, probed over 500 template distractors (P-scale-abstain) |
 | Noise queries | 4 single-token typos, no carrying tokens (strengthened 2026-12-30) |
 | Costs | 200 generated template records |
 | Capacity | generated template distractors up to 2,000 + 1 canary fact |
@@ -200,8 +205,8 @@ not share a scale (2026-12-29 measurements):
 | Embedder | Floor | Calibration evidence | Validation |
 |---|---|---|---|
 | hashing | 2.0 (dense disabled) | see Findings 2026-12-29 | lexical-only by construction; holdout2 FP triggered the dense-disable, so no fresh holdout after that change |
-| BAAI/bge-small-en-v1.5 | 0.66 (raised from 0.63 on 2026-12-31, below) | gold-min 0.602 vs unrelated-max 0.626 (overlap) at 0.63; single-word "kubernetes" scored 0.646 vs an unrelated PostgreSQL memory, above 0.63 | holdout1: gold-min 0.648, unrelated-max 0.604, 0 FP ✓; holdout2: 0 FP ✓ — measured cost of 0.66 vs 0.63: calibration r1/r5 8/8 unchanged, holdout1 r1 8→6 / r5 10→9, holdout2 9/9 unchanged; holdout2 now spent for BGE (fresh holdout3 needed) |
-| all-MiniLM-L6-v2 | 0.26 | combined calib+holdout1: gold-min 0.234 vs unrelated-max 0.257 (overlap) | holdout2: 0 FP hits ✓ — weakest calibration gold drops from dense channel |
+| BAAI/bge-small-en-v1.5 | 0.66 (raised from 0.63 on 2026-12-31, below) | gold-min 0.602 vs unrelated-max 0.626 (overlap) at 0.63; single-word "kubernetes" scored 0.646 vs an unrelated PostgreSQL memory, above 0.63 | holdout1: gold-min 0.648, unrelated-max 0.604, 0 FP ✓; holdout2: 0 FP ✓ — measured cost of 0.66 vs 0.63: calibration r1/r5 8/8 unchanged, holdout1 r1 8→6 / r5 10→9, holdout2 9/9 unchanged; holdout2 spent for BGE; holdout3 (2027-01-01, fresh facts): 0 FP ✓, paraphrase 10/10 — BGE 0.66 validates on fresh data |
+| all-MiniLM-L6-v2 | 0.26 | combined calib+holdout1: gold-min 0.234 vs unrelated-max 0.257 (overlap) | holdout2: 0 FP hits ✓; **holdout3 (fresh facts): FAIL — 2 FP hits**, "houseplant repotting schedule" → standup fact at cosine 0.342 (dense-only). Floor does not validate; see Findings 2027-01-01 |
 
 ### Ranking constants (chosen on LoCoMo dev, validated once)
 
@@ -294,7 +299,7 @@ test; `RECENCY_FLOOR=1` fails the old recency test.
   returned an unrelated PostgreSQL memory at cosine 0.646 (> 0.63). Floor
   raised to 0.66 (above 0.646, below weakest calibration gold that still
   hits at top1, tabs 0.664). Measured cost at 0.66 vs 0.63: calibration
-  r1/r5 8/8 unchanged; holdout1 r1 8→6, r5 10→9; holdout2 9/9 unchanged;
+  r1/r5 8/8 unchanged; holdout1 r1 8→6, r5 10→9; holdout2 9/9 unchanged; holdout3 (fresh facts, 2027-01-01): 0 FP abstain hits ✓, paraphrase r1/r5 10/10;
   typos BGE 1/4→0/4; LoCoMo BGE dev R@1 0.308→0.291, validation R@1
   0.307→0.298 (R@10 0.709→0.705 / 0.687→0.684). Holdout2 spent for BGE —
   disclosed here, not a silent retune; next threshold claim needs holdout3.
@@ -309,24 +314,43 @@ test; `RECENCY_FLOOR=1` fails the old recency test.
   invariant ("serves only the current version; stale never appears").
   Fix (phase + pytest twins only): forbid serving the superseded id/content,
   allow the current value on the old term. Remeasured PASS; regression 13/13.
+- **2027-01-01 — holdout3 fresh validation + scale abstention probe.**
+  New FACTS3 pool (10 facts disjoint from FACTS) with 10 paraphrase + 5
+  abstain queries, and P-scale-abstain (8 near-miss queries over FACTS3 +
+  500 template distractors), written before measuring; floors frozen.
+  Results: BGE @0.66 **validates** — holdout3 abstain 0 hits, paraphrase
+  r1/r5 10/10 (caveat: holdout3 queries are token-heavier; hashing also
+  reaches r5 10/10 on this pool vs 7–8 on the old pool, so lexical overlap
+  contributed). **MiniLM @0.26 FAILS fresh validation** (regression):
+  "houseplant repotting schedule" → standup fact, cosine 0.342, 2 dense
+  hits. Recorded, not retuned — promoting holdout3 into MiniLM calibration
+  requires a fresh holdout4 (open item 2). Scale probe (MEASURED): all
+  embedders return hits on 8/8 near-miss queries, driven by the lexical
+  channel (hashing control: 32 hits, 0 dense). Dense split: BGE dense hits
+  on 8/8 queries (11 hits), MiniLM 8/8 (31 hits) — dense abstention does
+  not protect adjacent queries; the lexical channel has no floor at all.
 
-## Current measured state (2026-12-31 run, BGE default, floor 0.66)
+## Current measured state (2027-01-01 run, BGE default, floor 0.66)
 
 - pytest: **97 passed**. Phases eval: regression **13/13**, capability 2/3
   (paraphrase-recall 2/4 — deploy/retry cosines sit below the 0.66 floor;
   tabs/PostgreSQL hit at top1). Mutation phase: 4/4 injected defects caught,
   restored config PASS. Scale-latency 565ms median-of-3 @2,000 (BGE default).
-- Embedder eval: regression **3/3 PASS** (incl. both holdouts + mutation
-  checks); capability 2/9 PASS, 2 MEASURED, 5 FAIL. Visible capability failures:
+- Embedder eval: regression **3/4 PASS** — P-holdout3-abstain FAILs on a
+  fresh MiniLM FP (cosine 0.342 > 0.26); BGE/hashing 0 hits. Capability
+  3/11 PASS, 3 MEASURED, 5 FAIL. Visible capability failures:
   paraphrase recall (hashing r5 7/10 calibration, 8/10 holdout1, 7/10
-  holdout2; BGE r1/r5 8/8 calibration, 6/9 holdout1, 9/9 holdout2; MiniLM
-  8–10/10), discrimination (hashing 3/4, BGE/MiniLM 4/4),
-  single-token typos (hashing 0/4, BGE 0/4 at floor 0.66, MiniLM 2/4).
-- Costs measured (median of 3; still load-sensitive): store/record hashing
-  ~0.3ms, MiniLM ~12.5ms, BGE ~30.7ms (sequential per-record embedding, no
-  batch API); query at 200 records ~49ms hashing / ~64ms MiniLM / ~75ms BGE;
-  capacity-curve query latency linear in store size (~144ms @1,000, ~225ms
-  @2,000, latest run).
+  holdout2, 10/10 holdout3; BGE 8/8 calibration, 6/9 holdout1, 9/9 holdout2,
+  10/10 holdout3; MiniLM 9–10/10), discrimination (hashing 3/4, BGE/MiniLM
+  4/4), single-token typos (hashing 0/4, BGE 0/4 at floor 0.66, MiniLM 2/4).
+  Scale abstention (MEASURED): near-miss hits on 8/8 queries for every
+  embedder via the unfloored lexical channel; dense split BGE 11 hits,
+  MiniLM 31 hits, hashing 0 (disabled control).
+- Costs measured (median of 3; still load-sensitive, latest run): store/record
+  hashing ~0.17ms, MiniLM ~14.6ms, BGE ~31.2ms (sequential per-record
+  embedding, no batch API); query at 200 records ~30ms hashing / ~70ms
+  MiniLM / ~107ms BGE; capacity-curve query latency linear in store size
+  (~114ms @1,000, ~229ms @2,000, latest run).
 - LoCoMo retrieval-only (MEASURED; no pre-registered pass bar; 302 dev QA /
   453 validation QA):
 
@@ -363,10 +387,14 @@ the sentence-transformers dependency; `uv run` itself was not retested.)
    available explicitly). All phases re-run under the new default; numbers
    above. External embedders must bump their `id` when their indexed text
    changes, or stored vectors go stale.
-2. **Fresh holdout3 + wider data** — holdout2 is spent for hashing and BGE; every
-   embedder-threshold set is 5 abstain + 10 paraphrase on the same 10 facts.
-   Before any next threshold/mechanism claim, write new queries (and ideally
-   new facts) the change has never seen.
+2. **MiniLM floor decision (dominant bar — regression FAIL).** Holdout3
+   caught MiniLM @0.26 failing on fresh facts (FP cosine 0.342). Options:
+   promote holdout3 into MiniLM calibration, raise the floor, and validate
+   on a fresh holdout4 (disclosed promotion) — or drop MiniLM as a supported
+   embedder (it is not the shipped default). BGE @0.66 validated on holdout3;
+   no BGE threshold change is justified. Wider data still thin: every set is
+   5 abstain + 10 paraphrase; holdout3's queries were token-heavier than
+   earlier sets, so paraphrase numbers there are the weaker evidence.
 3. **LoCoMo next bars** — remaining 6 conversations (`conv-43`, `conv-44`,
    `conv-47`, `conv-48`, `conv-49`, `conv-50`) are the fresh slice for any
    future ranking/embedding change (revalidate
