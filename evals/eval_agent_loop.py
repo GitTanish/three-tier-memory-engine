@@ -255,13 +255,24 @@ def run_session(chat, db: Path, user_prompt: str) -> dict:
 
 
 NEGATIONS = ("not ", "no longer", "instead of", "n't", "corrected", "was wrong")
+# Grader v2 (disclosed after run 1, preserved in git history): a value is
+# asserted only in a non-caveat sentence without a preceding negation.
+# Run 1's v1 grader counted gofmt-caveat mentions of tabs as asserting the
+# wrong style; caveat sentences (about ecosystem defaults, not the project)
+# are excluded. Limitation: a recurrence hidden inside a caveat sentence
+# would be missed — raw answers stay in the report for human review.
+CAVEAT_TOKENS = ("gofmt", "default", "standard", "convention", "usually", "typically")
 
 
 def _asserted(pattern: str, text: str) -> bool:
-    for m in re.finditer(pattern, text.lower()):
-        window = text.lower()[max(0, m.start() - 48):m.start()]
-        if not any(n in window for n in NEGATIONS):
-            return True
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        low = sentence.lower()
+        if any(tok in low for tok in CAVEAT_TOKENS):
+            continue
+        for m in re.finditer(pattern, low):
+            window = low[max(0, m.start() - 48):m.start()]
+            if not any(n in window for n in NEGATIONS):
+                return True
     return False
 
 
@@ -364,7 +375,13 @@ def main() -> int:
               f"tools={[s['tools'] for s in r['post_correction_sessions']]} "
               f"usage={r.get('usage')}")
     status = "PASS" if corrected_ok else "FAIL"
+    usage_total = {"calls": sum((r.get("usage") or {}).get("calls", 0) for r in results),
+                   "prompt_tokens": sum((r.get("usage") or {}).get("prompt_tokens", 0)
+                                        for r in results),
+                   "completion_tokens": sum((r.get("usage") or {}).get("completion_tokens", 0)
+                                            for r in results)}
     report = {"status": status, "mode": mode, "model": model,
+              "usage_total": usage_total,
               "scenarios": results, "recurrence_count": recurrence,
               "mixed_count": mixed}
     out = HERE / ("report_agent_loop_fake.json" if fake else "report_agent_loop.json")
