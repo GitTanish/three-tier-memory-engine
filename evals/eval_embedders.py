@@ -2,8 +2,10 @@
 
 One named phase = one component, one dimension, one invariant, one metric.
 Embedders under test: A=hashing (explicit alternative), B=bge-small-en-v1.5
-(shipped default), C=all-MiniLM-L6-v2 (local cached models; phases skip
-cleanly if unavailable).
+(shipped default). MiniLM was removed from the supported matrix 2027-01-01
+after failing fresh holdout3 validation (test.md findings); it remains
+usable via SentenceTransformerEmbedder(model_name=...) but is not gated.
+Local cached models; phases skip cleanly if unavailable.
 Regression phases gate the exit code; capability phases only report.
 
 Run: PYTHONPATH=src python evals/eval_embedders.py
@@ -27,7 +29,7 @@ from memory_engine.retrieval import _cosine, _dense_scores, _lexical_scores
 from memory_engine.storage import SqliteMemoryStore
 
 RESULTS: list[dict] = []
-EXPECTED_EMBEDDERS = ("hashing", "bge", "minilm")
+EXPECTED_EMBEDDERS = ("hashing", "bge")
 
 
 def phase(name: str, kind: str, invariant: str, ok: bool, metric, detail: str = "",
@@ -44,12 +46,11 @@ def load_embedders() -> dict[str, object]:
     # Floors calibrated from measured distributions in report_embedders.json:
     # bge gold-min 0.602 vs unrelated-max 0.626 -> 0.63, then raised to 0.66
     # after single-word "kubernetes" scored 0.646 against an unrelated memory
-    # (test.md); minilm combined calibration+holdout1: gold-min 0.234 vs
-    # unrelated-max 0.257 (overlap) -> 0.26, accepting the weakest calibration
-    # gold drops from the dense channel. Holdout2 is spent for both ST floors.
+    # (test.md), validated on fresh holdout3 facts 2027-01-01. MiniLM (floor
+    # 0.26) removed from the matrix after its holdout3 FP at cosine 0.342 —
+    # failure documented in test.md findings and commit 759d325.
     embedders: dict[str, object] = {"hashing": HashingEmbedder()}
-    for label, name, floor in (("bge", "BAAI/bge-small-en-v1.5", 0.66),
-                               ("minilm", "sentence-transformers/all-MiniLM-L6-v2", 0.26)):
+    for label, name, floor in (("bge", "BAAI/bge-small-en-v1.5", 0.66),):
         try:
             embedders[label] = SentenceTransformerEmbedder(name, floor)
         except Exception as exc:  # env-gated like guarded-agent L7: skip, don't crash

@@ -14,10 +14,6 @@
         "bge": {
           "r1": 8,
           "r5": 8
-        },
-        "minilm": {
-          "r1": 8,
-          "r5": 9
         }
       },
       "detail": "10 paraphrase cases, 10-fact pool"
@@ -30,8 +26,7 @@
       "status": "FAIL",
       "metric": {
         "hashing": 3,
-        "bge": 4,
-        "minilm": 4
+        "bge": 4
       },
       "detail": "tabs/pg/mysql/redis cases"
     },
@@ -51,11 +46,6 @@
           "engine_hits_on_unrelated": 0,
           "gold_cos_min": 0.602,
           "unrelated_cos_max": 0.626
-        },
-        "minilm": {
-          "engine_hits_on_unrelated": 0,
-          "gold_cos_min": 0.234,
-          "unrelated_cos_max": 0.21
         }
       },
       "detail": "5 unrelated queries x limit 5"
@@ -74,10 +64,6 @@
         "bge": {
           "holdout_hits": 0,
           "no_floor_mutation_hits": 25
-        },
-        "minilm": {
-          "holdout_hits": 0,
-          "no_floor_mutation_hits": 23
         }
       },
       "detail": "holdout1 set; see module calibration note"
@@ -96,10 +82,6 @@
         "bge": {
           "r1": 6,
           "r5": 9
-        },
-        "minilm": {
-          "r1": 9,
-          "r5": 10
         }
       },
       "detail": "10 holdout1 cases, same fact pool; see calibration note"
@@ -116,10 +98,6 @@
           "no_floor_mutation_hits": 8
         },
         "bge": {
-          "holdout_hits": 0,
-          "no_floor_mutation_hits": 25
-        },
-        "minilm": {
           "holdout_hits": 0,
           "no_floor_mutation_hits": 25
         }
@@ -140,10 +118,6 @@
         "bge": {
           "r1": 9,
           "r5": 9
-        },
-        "minilm": {
-          "r1": 9,
-          "r5": 9
         }
       },
       "detail": "10 holdout2 cases, same fact pool; see calibration note"
@@ -152,8 +126,8 @@
       "phase": "P-holdout3-abstain",
       "kind": "regression",
       "invariant": "holdout unrelated queries return zero hits; no-floor mutation restores hits",
-      "ok": false,
-      "status": "FAIL",
+      "ok": true,
+      "status": "PASS",
       "metric": {
         "hashing": {
           "holdout_hits": 0,
@@ -162,10 +136,6 @@
         "bge": {
           "holdout_hits": 0,
           "no_floor_mutation_hits": 25
-        },
-        "minilm": {
-          "holdout_hits": 2,
-          "no_floor_mutation_hits": 24
         }
       },
       "detail": "holdout3 set; see module calibration note"
@@ -182,10 +152,6 @@
           "r5": 10
         },
         "bge": {
-          "r1": 10,
-          "r5": 10
-        },
-        "minilm": {
           "r1": 10,
           "r5": 10
         }
@@ -210,12 +176,6 @@
           "total_hits": 32,
           "dense_queries_with_hits": 8,
           "dense_hits": 11
-        },
-        "minilm": {
-          "queries_with_hits": 8,
-          "total_hits": 37,
-          "dense_queries_with_hits": 8,
-          "dense_hits": 31
         }
       },
       "detail": "MEASURED first run: no pre-registered bar; pool = FACTS3 + 500 template distractors"
@@ -235,11 +195,6 @@
         "bge": {
           "lexical_top1": 7,
           "dense_top1": 6,
-          "fusion_top1_note": "engine recall reported in P-embed-ab"
-        },
-        "minilm": {
-          "lexical_top1": 7,
-          "dense_top1": 8,
           "fusion_top1_note": "engine recall reported in P-embed-ab"
         }
       },
@@ -262,18 +217,13 @@
       "status": "MEASURED",
       "metric": {
         "hashing": {
-          "store_ms_per_record": 0.17,
-          "query_ms_at_200": 26.0,
+          "store_ms_per_record": 0.2,
+          "query_ms_at_200": 31.8,
           "runs": 3
         },
         "bge": {
-          "store_ms_per_record": 25.21,
-          "query_ms_at_200": 78.7,
-          "runs": 3
-        },
-        "minilm": {
-          "store_ms_per_record": 15.67,
-          "query_ms_at_200": 71.4,
+          "store_ms_per_record": 33.62,
+          "query_ms_at_200": 107.7,
           "runs": 3
         }
       },
@@ -287,8 +237,7 @@
       "status": "FAIL",
       "metric": {
         "hashing": "0/4",
-        "bge": "0/4",
-        "minilm": "2/4"
+        "bge": "0/4"
       },
       "detail": "label-preserving transforms; hashing/BM25 expected to fail"
     },
@@ -301,19 +250,19 @@
       "metric": {
         "10": {
           "recall@1": 1,
-          "query_ms": 1.4
+          "query_ms": 1.6
         },
         "100": {
           "recall@1": 1,
-          "query_ms": 13.8
+          "query_ms": 14.3
         },
         "1000": {
           "recall@1": 1,
-          "query_ms": 128.6
+          "query_ms": 122.5
         },
         "2000": {
           "recall@1": 1,
-          "query_ms": 240.8
+          "query_ms": 234.7
         }
       },
       "detail": "full-scan ranking; query_ms = median of 3 recalls"
@@ -321,21 +270,18 @@
   ],
   "embedders": [
     "hashing",
-    "bge",
-    "minilm"
+    "bge"
   ],
   "expected_embedders": [
     "hashing",
-    "bge",
-    "minilm"
+    "bge"
   ],
   "missing_embedders": [],
   "floors": {
     "hashing": 2.0,
-    "bge": 0.66,
-    "minilm": 0.26
+    "bge": 0.66
   },
-  "regression_passed": 3,
+  "regression_passed": 4,
   "regression_total": 4,
   "regression_skipped": 0,
   "capability_passed": 3,
@@ -343,5 +289,5 @@
   "capability_measured": 3,
   "capability_skipped": 0,
   "errors": 0,
-  "dominant_bar": "P-holdout3-abstain"
+  "dominant_bar": null
 }

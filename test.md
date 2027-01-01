@@ -65,8 +65,9 @@ the pass counts):
   `status`, abstain holdouts include `_NoFloor` mutation checks that prove
   the grader can fail, token budget checks an independent word count,
   retrieval graded by gold memory IDs, report numbers reproduce a fresh run
-  (97 pytest, phases 13/13 regression, embedders 3/4 regression — holdout3
-  caught a fresh MiniLM FP, 2027-01-01; see Findings).
+  (97 pytest, phases 13/13 regression, embedders 4/4 regression on the
+  hashing+BGE matrix — MiniLM removed after its holdout3 FP, 2027-01-01;
+  see Findings).
 - **Found and fixed by this audit:** P-importance-recency and its pytest
   twin were tie-break-confounded — with the importance weight zeroed the
   phase still passed ~50% of runs (random UUID/rank ties), and the recency
@@ -133,8 +134,10 @@ P-holdout2-paraphrase, P-holdout3-paraphrase (PASS), P-noise-transforms,
 P-embedder-switch (PASS), P-capacity-curve (PASS), P-hybrid-ablation
 (MEASURED), P-embed-costs (MEASURED), P-scale-abstain (MEASURED).
 Embedders: A=hashing (explicit alternative, no longer default),
-B=BAAI/bge-small-en-v1.5 (shipped default via `SentenceTransformerEmbedder`),
-C=all-MiniLM-L6-v2 — local HF cache, offline-capable, skip-clean if absent.
+B=BAAI/bge-small-en-v1.5 (shipped default via `SentenceTransformerEmbedder`)
+— local HF cache, offline-capable, skip-clean if absent. MiniLM removed
+from the matrix 2027-01-01 (holdout3 FP, below); still usable explicitly
+via `SentenceTransformerEmbedder(model_name=...)`, just not gated.
 Timing phases report medians of 3 runs.
 
 ### LoCoMo retrieval-only — `evals/eval_locomo.py` (2 phases, external data)
@@ -206,7 +209,7 @@ not share a scale (2026-12-29 measurements):
 |---|---|---|---|
 | hashing | 2.0 (dense disabled) | see Findings 2026-12-29 | lexical-only by construction; holdout2 FP triggered the dense-disable, so no fresh holdout after that change |
 | BAAI/bge-small-en-v1.5 | 0.66 (raised from 0.63 on 2026-12-31, below) | gold-min 0.602 vs unrelated-max 0.626 (overlap) at 0.63; single-word "kubernetes" scored 0.646 vs an unrelated PostgreSQL memory, above 0.63 | holdout1: gold-min 0.648, unrelated-max 0.604, 0 FP ✓; holdout2: 0 FP ✓ — measured cost of 0.66 vs 0.63: calibration r1/r5 8/8 unchanged, holdout1 r1 8→6 / r5 10→9, holdout2 9/9 unchanged; holdout2 spent for BGE; holdout3 (2027-01-01, fresh facts): 0 FP ✓, paraphrase 10/10 — BGE 0.66 validates on fresh data |
-| all-MiniLM-L6-v2 | 0.26 | combined calib+holdout1: gold-min 0.234 vs unrelated-max 0.257 (overlap) | holdout2: 0 FP hits ✓; **holdout3 (fresh facts): FAIL — 2 FP hits**, "houseplant repotting schedule" → standup fact at cosine 0.342 (dense-only). Floor does not validate; see Findings 2027-01-01 |
+| all-MiniLM-L6-v2 | — (removed 2027-01-01) | combined calib+holdout1: gold-min 0.234 vs unrelated-max 0.257 (overlap) at floor 0.26 | holdout2: 0 FP hits ✓; **holdout3 (fresh facts): FAIL — 2 FP hits**, "houseplant repotting schedule" → standup fact at cosine 0.342 (dense-only). Floor did not validate — MiniLM dropped from the supported matrix and regression gate; this row is retained as the documented reason |
 
 ### Ranking constants (chosen on LoCoMo dev, validated once)
 
@@ -329,28 +332,40 @@ test; `RECENCY_FLOOR=1` fails the old recency test.
   channel (hashing control: 32 hits, 0 dense). Dense split: BGE dense hits
   on 8/8 queries (11 hits), MiniLM 8/8 (31 hits) — dense abstention does
   not protect adjacent queries; the lexical channel has no floor at all.
+- **2027-01-01 — MiniLM removed from supported matrix (follow-up to
+  759d325, which is kept as-is in history).** Decision: drop MiniLM rather
+  than promote holdout3 into its calibration. `EXPECTED_EMBEDDERS` /
+  `load_embedders` now cover hashing+BGE only, so the regression gate no
+  longer includes MiniLM; the holdout3 failure above remains the documented
+  reason. MiniLM is still loadable explicitly via
+  `SentenceTransformerEmbedder(model_name="sentence-transformers/all-MiniLM-L6-v2", min_cosine=0.26)`
+  but carries no validated floor. BGE floor stays 0.66 — near-miss dense
+  hits are a MEASURED capability limit (adjacent queries), not a reason to
+  raise the far-abstention floor BGE validated on holdout3. LoCoMo reports
+  committed earlier retain a MiniLM column historically; the next LoCoMo
+  run (shared `load_embedders`) will report hashing+BGE only.
 
 ## Current measured state (2027-01-01 run, BGE default, floor 0.66)
 
 - pytest: **97 passed**. Phases eval: regression **13/13**, capability 2/3
   (paraphrase-recall 2/4 — deploy/retry cosines sit below the 0.66 floor;
   tabs/PostgreSQL hit at top1). Mutation phase: 4/4 injected defects caught,
-  restored config PASS. Scale-latency 565ms median-of-3 @2,000 (BGE default).
-- Embedder eval: regression **3/4 PASS** — P-holdout3-abstain FAILs on a
-  fresh MiniLM FP (cosine 0.342 > 0.26); BGE/hashing 0 hits. Capability
-  3/11 PASS, 3 MEASURED, 5 FAIL. Visible capability failures:
-  paraphrase recall (hashing r5 7/10 calibration, 8/10 holdout1, 7/10
-  holdout2, 10/10 holdout3; BGE 8/8 calibration, 6/9 holdout1, 9/9 holdout2,
-  10/10 holdout3; MiniLM 9–10/10), discrimination (hashing 3/4, BGE/MiniLM
-  4/4), single-token typos (hashing 0/4, BGE 0/4 at floor 0.66, MiniLM 2/4).
-  Scale abstention (MEASURED): near-miss hits on 8/8 queries for every
-  embedder via the unfloored lexical channel; dense split BGE 11 hits,
-  MiniLM 31 hits, hashing 0 (disabled control).
+  restored config PASS. Scale-latency 732ms median-of-3 @2,000 (BGE default,
+  latest run; load-sensitive, was 565ms on 2026-12-31).
+- Embedder eval: regression **4/4 PASS** on the hashing+BGE matrix
+  (MiniLM removed after holdout3 FP — see Findings; its pre-removal numbers
+  in that entry are historical). Capability 3/11 PASS, 3 MEASURED, 5 FAIL.
+  Visible capability failures: paraphrase recall (hashing r5 7/10
+  calibration, 8/10 holdout1, 7/10 holdout2, 10/10 holdout3; BGE 8/8
+  calibration, 6/9 holdout1, 9/9 holdout2, 10/10 holdout3), discrimination
+  (hashing 3/4, BGE 4/4), single-token typos (hashing 0/4, BGE 0/4 at floor
+  0.66). Scale abstention (MEASURED): near-miss hits on 8/8 queries for both
+  embedders via the unfloored lexical channel; dense split BGE 11 hits,
+  hashing 0 (disabled control).
 - Costs measured (median of 3; still load-sensitive, latest run): store/record
-  hashing ~0.17ms, MiniLM ~14.6ms, BGE ~31.2ms (sequential per-record
-  embedding, no batch API); query at 200 records ~30ms hashing / ~70ms
-  MiniLM / ~107ms BGE; capacity-curve query latency linear in store size
-  (~114ms @1,000, ~229ms @2,000, latest run).
+  hashing ~0.2ms, BGE ~33.6ms (sequential per-record embedding, no batch
+  API); query at 200 records ~32ms hashing / ~108ms BGE; capacity-curve
+  query latency linear in store size (~123ms @1,000, ~235ms @2,000).
 - LoCoMo retrieval-only (MEASURED; no pre-registered pass bar; 302 dev QA /
   453 validation QA):
 
@@ -387,14 +402,13 @@ the sentence-transformers dependency; `uv run` itself was not retested.)
    available explicitly). All phases re-run under the new default; numbers
    above. External embedders must bump their `id` when their indexed text
    changes, or stored vectors go stale.
-2. **MiniLM floor decision (dominant bar — regression FAIL).** Holdout3
-   caught MiniLM @0.26 failing on fresh facts (FP cosine 0.342). Options:
-   promote holdout3 into MiniLM calibration, raise the floor, and validate
-   on a fresh holdout4 (disclosed promotion) — or drop MiniLM as a supported
-   embedder (it is not the shipped default). BGE @0.66 validated on holdout3;
-   no BGE threshold change is justified. Wider data still thin: every set is
+2. ~~**MiniLM floor decision**~~ — **Resolved 2027-01-01: MiniLM dropped**
+   from the supported matrix (holdout3 FP documented above). BGE @0.66
+   validated on holdout3; no BGE threshold change is justified, and the
+   floor is not raised for near-misses. Wider data still thin: every set is
    5 abstain + 10 paraphrase; holdout3's queries were token-heavier than
-   earlier sets, so paraphrase numbers there are the weaker evidence.
+   earlier sets, so paraphrase numbers there are the weaker evidence. A
+   future threshold claim needs fresh data (holdout4) regardless.
 3. **LoCoMo next bars** — remaining 6 conversations (`conv-43`, `conv-44`,
    `conv-47`, `conv-48`, `conv-49`, `conv-50`) are the fresh slice for any
    future ranking/embedding change (revalidate

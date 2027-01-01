@@ -81,7 +81,7 @@
       "ok": true,
       "status": "PASS",
       "metric": "1 episode hits",
-      "detail": "contents=['Session episode: ed7cbb1e-cbdb-43c4-a160-4097e04ca7fb\\nAgent: A\\nProject: P\\nStarted: 2026-12-31T10:20:37.730281+00:00\\nEnded: 2026-12-31T10:20:37.730281+00:00\\n\\nWorking state:\\n- goal: \"Move the project to SQLite\"']"
+      "detail": "contents=['Session episode: 9aa65deb-316e-4d1e-819f-90eb6b0c4f24\\nAgent: A\\nProject: P\\nStarted: 2027-01-01T13:45:22.513071+00:00\\nEnded: 2027-01-01T13:45:22.513071+00:00\\n\\nWorking state:\\n- goal: \"Move the project to SQLite\"']"
     },
     {
       "phase": "P-ttl-expiry",
@@ -154,7 +154,7 @@
       "invariant": "top1 stays gold at 2,001 memories; median-of-3 latency reported",
       "ok": true,
       "status": "PASS",
-      "metric": "565ms",
+      "metric": "732ms",
       "detail": "median of 3 recalls; full-scan ranking; watch this at 100k"
     }
   ],
