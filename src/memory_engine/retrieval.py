@@ -12,11 +12,14 @@ from memory_engine.models import MemoryRecord, RecallHit
 from memory_engine.models.base import utc_now
 
 _TOKEN_RE = re.compile(r"[a-z0-9_]+")
-RRF_K = 60
+# k=1 keeps rank weights steep so importance/recency boosts cannot flip
+# distant relevance ranks (k=60 let them override lexical relevance on LoCoMo).
+RRF_K = 1
 BM25_K1 = 1.2
 BM25_B = 0.75
 IMPORTANCE_WEIGHT = 0.25
 RECENCY_HALF_LIFE_DAYS = 30.0
+RECENCY_FLOOR = 0.8
 
 
 def tokenize(text: str) -> list[str]:
@@ -31,7 +34,7 @@ def _lexical_scores(
     if not query_tokens or not memories:
         return {}
 
-    documents = {memory.id: tokenize(memory.content) for memory in memories}
+    documents = {memory.id: tokenize(memory.search_text) for memory in memories}
     document_frequency: Counter[str] = Counter()
     for tokens in documents.values():
         document_frequency.update(set(tokens))
@@ -83,23 +86,33 @@ def _dense_scores(
     embedder: Embedder,
 ) -> dict[UUID, float]:
     query_vector = embedder.embed(query)
+    # Per-embedder abstention floor: dense similarity is almost always > 0 for
+    # real embedders, so without a floor every query returns hits.
+    min_cosine = getattr(embedder, "min_cosine", 0.0)
     scores: dict[UUID, float] = {}
     for memory in memories:
         vector = embeddings.get(memory.id)
         if vector is None:
             continue
         score = _cosine(query_vector, vector)
-        if score > 0:
+        if score > min_cosine:
             scores[memory.id] = score
     return scores
 
 
 def _ranks(scores: dict[UUID, float]) -> dict[UUID, int]:
+    # Equal scores share a rank (competition ranking): tied relevance must not
+    # become a rank advantage for whichever id happens to sort first.
     ordered = sorted(scores.items(), key=lambda item: (-item[1], str(item[0])))
-    return {
-        memory_id: rank
-        for rank, (memory_id, _score) in enumerate(ordered, start=1)
-    }
+    ranks: dict[UUID, int] = {}
+    previous: float | None = None
+    rank = 0
+    for position, (memory_id, score) in enumerate(ordered, start=1):
+        if score != previous:
+            rank = position
+            previous = score
+        ranks[memory_id] = rank
+    return ranks
 
 
 def rank_memories(
@@ -133,7 +146,9 @@ def rank_memories(
             0.0,
             (current - memory.created_at).total_seconds() / 86400.0,
         )
-        score *= 0.5 ** (age_days / RECENCY_HALF_LIFE_DAYS)
+        # Bounded decay: recency adjusts near-equal relevance, never overrides it.
+        decay = 0.5 ** (age_days / RECENCY_HALF_LIFE_DAYS)
+        score *= RECENCY_FLOOR + (1.0 - RECENCY_FLOOR) * decay
         hits.append(
             RecallHit(
                 memory=memory,

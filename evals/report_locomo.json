@@ -1,0 +1,452 @@
+{
+  "benchmark": "LoCoMo",
+  "data": "C:\\Users\\Admin\\Documents\\projects\\MAG\\data\\locomo10.json",
+  "slice": [
+    "conv-26",
+    "conv-30"
+  ],
+  "ingestion_policy": {
+    "records": "one EPISODIC MemoryRecord per turn, content 'Speaker: text'",
+    "timestamps": "session datetime + turn_index seconds (UTC)",
+    "non_text_fields_ignored": [
+      "img_url",
+      "blip_caption",
+      "query",
+      "re-download"
+    ],
+    "recall": "tiers=[EPISODIC], limit=10, no project/session filter, dataset order",
+    "gold_normalization": "split on ';'/space; D<n>:0m -> D<n>:m; keep ids present in ingested turns",
+    "excluded_policy": "QA with no resolvable evidence id excluded and counted",
+    "floors": "frozen from eval_embedders.py; never tuned on LoCoMo",
+    "answer_scoring": "out of scope (requires LLM); retrieval-only"
+  },
+  "ranking": {
+    "rrf_k": 1,
+    "importance_weight": 0.25,
+    "recency_half_life_days": 30.0,
+    "recency_floor": 0.8
+  },
+  "embedders": [
+    "hashing",
+    "bge",
+    "minilm"
+  ],
+  "expected_embedders": [
+    "hashing",
+    "bge",
+    "minilm"
+  ],
+  "missing_embedders": [],
+  "floors": {
+    "hashing": 2.0,
+    "bge": 0.66,
+    "minilm": 0.26
+  },
+  "qa": {
+    "total": 304,
+    "graded": 302,
+    "excluded": 2,
+    "excluded_by_category": {
+      "open_domain": 2
+    },
+    "malformed_evidence_tokens": 0,
+    "unresolved_evidence_tokens": 0
+  },
+  "metrics": {
+    "hashing": {
+      "overall": {
+        "n": 302,
+        "recall@1": 0.275,
+        "recall@5": 0.503,
+        "recall@10": 0.596,
+        "mrr@10": 0.374,
+        "dense_hit_rate": 0.0
+      },
+      "by_category": {
+        "adversarial": {
+          "n": 71,
+          "recall@1": 0.296,
+          "recall@5": 0.577,
+          "recall@10": 0.676,
+          "mrr@10": 0.419,
+          "dense_hit_rate": 0.0
+        },
+        "multi_hop": {
+          "n": 43,
+          "recall@1": 0.07,
+          "recall@5": 0.279,
+          "recall@10": 0.349,
+          "mrr@10": 0.15,
+          "dense_hit_rate": 0.0
+        },
+        "open_domain": {
+          "n": 11,
+          "recall@1": 0.0,
+          "recall@5": 0.182,
+          "recall@10": 0.455,
+          "mrr@10": 0.124,
+          "dense_hit_rate": 0.0
+        },
+        "single_hop": {
+          "n": 114,
+          "recall@1": 0.289,
+          "recall@5": 0.465,
+          "recall@10": 0.535,
+          "mrr@10": 0.362,
+          "dense_hit_rate": 0.0
+        },
+        "temporal": {
+          "n": 63,
+          "recall@1": 0.413,
+          "recall@5": 0.698,
+          "recall@10": 0.81,
+          "mrr@10": 0.542,
+          "dense_hit_rate": 0.0
+        }
+      }
+    },
+    "bge": {
+      "overall": {
+        "n": 302,
+        "recall@1": 0.291,
+        "recall@5": 0.606,
+        "recall@10": 0.705,
+        "mrr@10": 0.417,
+        "dense_hit_rate": 0.937
+      },
+      "by_category": {
+        "adversarial": {
+          "n": 71,
+          "recall@1": 0.239,
+          "recall@5": 0.62,
+          "recall@10": 0.718,
+          "mrr@10": 0.386,
+          "dense_hit_rate": 0.915
+        },
+        "multi_hop": {
+          "n": 43,
+          "recall@1": 0.116,
+          "recall@5": 0.372,
+          "recall@10": 0.535,
+          "mrr@10": 0.229,
+          "dense_hit_rate": 0.953
+        },
+        "open_domain": {
+          "n": 11,
+          "recall@1": 0.091,
+          "recall@5": 0.364,
+          "recall@10": 0.545,
+          "mrr@10": 0.234,
+          "dense_hit_rate": 0.727
+        },
+        "single_hop": {
+          "n": 114,
+          "recall@1": 0.316,
+          "recall@5": 0.553,
+          "recall@10": 0.649,
+          "mrr@10": 0.41,
+          "dense_hit_rate": 0.965
+        },
+        "temporal": {
+          "n": 63,
+          "recall@1": 0.46,
+          "recall@5": 0.889,
+          "recall@10": 0.937,
+          "mrr@10": 0.627,
+          "dense_hit_rate": 0.937
+        }
+      }
+    },
+    "minilm": {
+      "overall": {
+        "n": 302,
+        "recall@1": 0.242,
+        "recall@5": 0.573,
+        "recall@10": 0.685,
+        "mrr@10": 0.372,
+        "dense_hit_rate": 1.0
+      },
+      "by_category": {
+        "adversarial": {
+          "n": 71,
+          "recall@1": 0.183,
+          "recall@5": 0.549,
+          "recall@10": 0.676,
+          "mrr@10": 0.336,
+          "dense_hit_rate": 1.0
+        },
+        "multi_hop": {
+          "n": 43,
+          "recall@1": 0.07,
+          "recall@5": 0.395,
+          "recall@10": 0.535,
+          "mrr@10": 0.212,
+          "dense_hit_rate": 1.0
+        },
+        "open_domain": {
+          "n": 11,
+          "recall@1": 0.091,
+          "recall@5": 0.545,
+          "recall@10": 0.636,
+          "mrr@10": 0.222,
+          "dense_hit_rate": 1.0
+        },
+        "single_hop": {
+          "n": 114,
+          "recall@1": 0.298,
+          "recall@5": 0.553,
+          "recall@10": 0.667,
+          "mrr@10": 0.399,
+          "dense_hit_rate": 1.0
+        },
+        "temporal": {
+          "n": 63,
+          "recall@1": 0.349,
+          "recall@5": 0.762,
+          "recall@10": 0.841,
+          "mrr@10": 0.502,
+          "dense_hit_rate": 1.0
+        }
+      }
+    }
+  },
+  "integrity": {
+    "hashing": {
+      "turns_expected": 788,
+      "turns_ingested": 788,
+      "graded_qa": 302,
+      "bad_hit_ids": 0,
+      "per_conversation": {
+        "conv-26": {
+          "turns": 419,
+          "graded_qa": 197
+        },
+        "conv-30": {
+          "turns": 369,
+          "graded_qa": 105
+        }
+      }
+    },
+    "bge": {
+      "turns_expected": 788,
+      "turns_ingested": 788,
+      "graded_qa": 302,
+      "bad_hit_ids": 0,
+      "per_conversation": {
+        "conv-26": {
+          "turns": 419,
+          "graded_qa": 197
+        },
+        "conv-30": {
+          "turns": 369,
+          "graded_qa": 105
+        }
+      }
+    },
+    "minilm": {
+      "turns_expected": 788,
+      "turns_ingested": 788,
+      "graded_qa": 302,
+      "bad_hit_ids": 0,
+      "per_conversation": {
+        "conv-26": {
+          "turns": 419,
+          "graded_qa": 197
+        },
+        "conv-30": {
+          "turns": 369,
+          "graded_qa": 105
+        }
+      }
+    }
+  },
+  "durations_s": {
+    "hashing": 16.9,
+    "bge": 89.6,
+    "minilm": 64.9
+  },
+  "errors": {},
+  "phases": [
+    {
+      "phase": "P-locomo-ingest-integrity",
+      "kind": "regression",
+      "invariant": "every source turn ingested as episodic memory; every gradable QA evidence id resolves; hits stay in-conversation",
+      "ok": true,
+      "status": "PASS",
+      "metric": {
+        "turns": 788,
+        "graded_qa": 302,
+        "excluded_qa": 2,
+        "bad_hit_ids": 0,
+        "errors": {}
+      },
+      "detail": "slice=['conv-26', 'conv-30']"
+    },
+    {
+      "phase": "P-locomo-evidence-recall",
+      "kind": "capability",
+      "invariant": "text-only per-turn ingestion evidence Recall@1/@5/@10 and MRR@10 per embedder/category (retrieval-only)",
+      "ok": false,
+      "status": "MEASURED",
+      "metric": {
+        "hashing": {
+          "overall": {
+            "n": 302,
+            "recall@1": 0.275,
+            "recall@5": 0.503,
+            "recall@10": 0.596,
+            "mrr@10": 0.374,
+            "dense_hit_rate": 0.0
+          },
+          "by_category": {
+            "adversarial": {
+              "n": 71,
+              "recall@1": 0.296,
+              "recall@5": 0.577,
+              "recall@10": 0.676,
+              "mrr@10": 0.419,
+              "dense_hit_rate": 0.0
+            },
+            "multi_hop": {
+              "n": 43,
+              "recall@1": 0.07,
+              "recall@5": 0.279,
+              "recall@10": 0.349,
+              "mrr@10": 0.15,
+              "dense_hit_rate": 0.0
+            },
+            "open_domain": {
+              "n": 11,
+              "recall@1": 0.0,
+              "recall@5": 0.182,
+              "recall@10": 0.455,
+              "mrr@10": 0.124,
+              "dense_hit_rate": 0.0
+            },
+            "single_hop": {
+              "n": 114,
+              "recall@1": 0.289,
+              "recall@5": 0.465,
+              "recall@10": 0.535,
+              "mrr@10": 0.362,
+              "dense_hit_rate": 0.0
+            },
+            "temporal": {
+              "n": 63,
+              "recall@1": 0.413,
+              "recall@5": 0.698,
+              "recall@10": 0.81,
+              "mrr@10": 0.542,
+              "dense_hit_rate": 0.0
+            }
+          }
+        },
+        "bge": {
+          "overall": {
+            "n": 302,
+            "recall@1": 0.291,
+            "recall@5": 0.606,
+            "recall@10": 0.705,
+            "mrr@10": 0.417,
+            "dense_hit_rate": 0.937
+          },
+          "by_category": {
+            "adversarial": {
+              "n": 71,
+              "recall@1": 0.239,
+              "recall@5": 0.62,
+              "recall@10": 0.718,
+              "mrr@10": 0.386,
+              "dense_hit_rate": 0.915
+            },
+            "multi_hop": {
+              "n": 43,
+              "recall@1": 0.116,
+              "recall@5": 0.372,
+              "recall@10": 0.535,
+              "mrr@10": 0.229,
+              "dense_hit_rate": 0.953
+            },
+            "open_domain": {
+              "n": 11,
+              "recall@1": 0.091,
+              "recall@5": 0.364,
+              "recall@10": 0.545,
+              "mrr@10": 0.234,
+              "dense_hit_rate": 0.727
+            },
+            "single_hop": {
+              "n": 114,
+              "recall@1": 0.316,
+              "recall@5": 0.553,
+              "recall@10": 0.649,
+              "mrr@10": 0.41,
+              "dense_hit_rate": 0.965
+            },
+            "temporal": {
+              "n": 63,
+              "recall@1": 0.46,
+              "recall@5": 0.889,
+              "recall@10": 0.937,
+              "mrr@10": 0.627,
+              "dense_hit_rate": 0.937
+            }
+          }
+        },
+        "minilm": {
+          "overall": {
+            "n": 302,
+            "recall@1": 0.242,
+            "recall@5": 0.573,
+            "recall@10": 0.685,
+            "mrr@10": 0.372,
+            "dense_hit_rate": 1.0
+          },
+          "by_category": {
+            "adversarial": {
+              "n": 71,
+              "recall@1": 0.183,
+              "recall@5": 0.549,
+              "recall@10": 0.676,
+              "mrr@10": 0.336,
+              "dense_hit_rate": 1.0
+            },
+            "multi_hop": {
+              "n": 43,
+              "recall@1": 0.07,
+              "recall@5": 0.395,
+              "recall@10": 0.535,
+              "mrr@10": 0.212,
+              "dense_hit_rate": 1.0
+            },
+            "open_domain": {
+              "n": 11,
+              "recall@1": 0.091,
+              "recall@5": 0.545,
+              "recall@10": 0.636,
+              "mrr@10": 0.222,
+              "dense_hit_rate": 1.0
+            },
+            "single_hop": {
+              "n": 114,
+              "recall@1": 0.298,
+              "recall@5": 0.553,
+              "recall@10": 0.667,
+              "mrr@10": 0.399,
+              "dense_hit_rate": 1.0
+            },
+            "temporal": {
+              "n": 63,
+              "recall@1": 0.349,
+              "recall@5": 0.762,
+              "recall@10": 0.841,
+              "mrr@10": 0.502,
+              "dense_hit_rate": 1.0
+            }
+          }
+        }
+      },
+      "detail": "MEASURED: frozen floors, no tuning on LoCoMo, dataset order, access feedback on"
+    }
+  ]
+}

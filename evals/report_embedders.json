@@ -1,0 +1,275 @@
+{
+  "phases": [
+    {
+      "phase": "P-embed-ab",
+      "kind": "capability",
+      "invariant": "paraphrase recall@1/@5 per embedder (hashing vs local models)",
+      "ok": false,
+      "status": "FAIL",
+      "metric": {
+        "hashing": {
+          "r1": 7,
+          "r5": 7
+        },
+        "bge": {
+          "r1": 8,
+          "r5": 8
+        },
+        "minilm": {
+          "r1": 8,
+          "r5": 9
+        }
+      },
+      "detail": "10 paraphrase cases, 10-fact pool"
+    },
+    {
+      "phase": "P-embed-discriminate",
+      "kind": "capability",
+      "invariant": "confusable database/cache facts: paraphrase top-1 is the right fact",
+      "ok": false,
+      "status": "FAIL",
+      "metric": {
+        "hashing": 3,
+        "bge": 4,
+        "minilm": 4
+      },
+      "detail": "tabs/pg/mysql/redis cases"
+    },
+    {
+      "phase": "P-abstain-threshold",
+      "kind": "regression",
+      "invariant": "unrelated queries return zero hits under the configured embedder",
+      "ok": true,
+      "status": "PASS",
+      "metric": {
+        "hashing": {
+          "engine_hits_on_unrelated": 0,
+          "gold_cos_min": 0.0,
+          "unrelated_cos_max": 0.236
+        },
+        "bge": {
+          "engine_hits_on_unrelated": 0,
+          "gold_cos_min": 0.602,
+          "unrelated_cos_max": 0.626
+        },
+        "minilm": {
+          "engine_hits_on_unrelated": 0,
+          "gold_cos_min": 0.234,
+          "unrelated_cos_max": 0.21
+        }
+      },
+      "detail": "5 unrelated queries x limit 5"
+    },
+    {
+      "phase": "P-holdout1-abstain",
+      "kind": "regression",
+      "invariant": "holdout unrelated queries return zero hits; no-floor mutation restores hits",
+      "ok": true,
+      "status": "PASS",
+      "metric": {
+        "hashing": {
+          "holdout_hits": 0,
+          "no_floor_mutation_hits": 2
+        },
+        "bge": {
+          "holdout_hits": 0,
+          "no_floor_mutation_hits": 25
+        },
+        "minilm": {
+          "holdout_hits": 0,
+          "no_floor_mutation_hits": 23
+        }
+      },
+      "detail": "holdout1 set; see module calibration note"
+    },
+    {
+      "phase": "P-holdout1-paraphrase",
+      "kind": "capability",
+      "invariant": "holdout1 paraphrase recall@5 per embedder",
+      "ok": false,
+      "status": "FAIL",
+      "metric": {
+        "hashing": {
+          "r1": 5,
+          "r5": 8
+        },
+        "bge": {
+          "r1": 6,
+          "r5": 9
+        },
+        "minilm": {
+          "r1": 9,
+          "r5": 10
+        }
+      },
+      "detail": "10 holdout1 cases, same fact pool; see calibration note"
+    },
+    {
+      "phase": "P-holdout2-abstain",
+      "kind": "regression",
+      "invariant": "holdout unrelated queries return zero hits; no-floor mutation restores hits",
+      "ok": true,
+      "status": "PASS",
+      "metric": {
+        "hashing": {
+          "holdout_hits": 0,
+          "no_floor_mutation_hits": 8
+        },
+        "bge": {
+          "holdout_hits": 0,
+          "no_floor_mutation_hits": 25
+        },
+        "minilm": {
+          "holdout_hits": 0,
+          "no_floor_mutation_hits": 25
+        }
+      },
+      "detail": "holdout2 set; see module calibration note"
+    },
+    {
+      "phase": "P-holdout2-paraphrase",
+      "kind": "capability",
+      "invariant": "holdout2 paraphrase recall@5 per embedder",
+      "ok": false,
+      "status": "FAIL",
+      "metric": {
+        "hashing": {
+          "r1": 5,
+          "r5": 7
+        },
+        "bge": {
+          "r1": 9,
+          "r5": 9
+        },
+        "minilm": {
+          "r1": 9,
+          "r5": 9
+        }
+      },
+      "detail": "10 holdout2 cases, same fact pool; see calibration note"
+    },
+    {
+      "phase": "P-hybrid-ablation",
+      "kind": "capability",
+      "invariant": "per-channel paraphrase top-1: BM25 lexical vs dense cosine",
+      "ok": false,
+      "status": "MEASURED",
+      "metric": {
+        "hashing": {
+          "lexical_top1": 7,
+          "dense_top1": 0,
+          "fusion_top1_note": "engine recall reported in P-embed-ab"
+        },
+        "bge": {
+          "lexical_top1": 7,
+          "dense_top1": 6,
+          "fusion_top1_note": "engine recall reported in P-embed-ab"
+        },
+        "minilm": {
+          "lexical_top1": 7,
+          "dense_top1": 8,
+          "fusion_top1_note": "engine recall reported in P-embed-ab"
+        }
+      },
+      "detail": "channels measured via retrieval internals"
+    },
+    {
+      "phase": "P-embedder-switch",
+      "kind": "capability",
+      "invariant": "stored under hashing, recalled under bge: lazy reindex, paraphrase now hits",
+      "ok": true,
+      "status": "PASS",
+      "metric": "top1='Use tabs for indentation in Go files.' emb_id=BAAI/bge-small-en-v1.5",
+      "detail": ""
+    },
+    {
+      "phase": "P-embed-costs",
+      "kind": "capability",
+      "invariant": "store-time and query-time cost per embedder at 200 records (median of 3 fresh runs)",
+      "ok": false,
+      "status": "MEASURED",
+      "metric": {
+        "hashing": {
+          "store_ms_per_record": 0.3,
+          "query_ms_at_200": 48.9,
+          "runs": 3
+        },
+        "bge": {
+          "store_ms_per_record": 30.7,
+          "query_ms_at_200": 75.1,
+          "runs": 3
+        },
+        "minilm": {
+          "store_ms_per_record": 12.52,
+          "query_ms_at_200": 64.1,
+          "runs": 3
+        }
+      },
+      "detail": "extrapolate x50 for 10k records"
+    },
+    {
+      "phase": "P-noise-transforms",
+      "kind": "capability",
+      "invariant": "single-token typo queries (no carrying tokens) still rank gold first",
+      "ok": false,
+      "status": "FAIL",
+      "metric": {
+        "hashing": "0/4",
+        "bge": "0/4",
+        "minilm": "2/4"
+      },
+      "detail": "label-preserving transforms; hashing/BM25 expected to fail"
+    },
+    {
+      "phase": "P-capacity-curve",
+      "kind": "capability",
+      "invariant": "recall@1 holds and query latency vs distractor count (hashing embedder)",
+      "ok": true,
+      "status": "PASS",
+      "metric": {
+        "10": {
+          "recall@1": 1,
+          "query_ms": 1.4
+        },
+        "100": {
+          "recall@1": 1,
+          "query_ms": 11.5
+        },
+        "1000": {
+          "recall@1": 1,
+          "query_ms": 144.4
+        },
+        "2000": {
+          "recall@1": 1,
+          "query_ms": 224.5
+        }
+      },
+      "detail": "full-scan ranking; query_ms = median of 3 recalls"
+    }
+  ],
+  "embedders": [
+    "hashing",
+    "bge",
+    "minilm"
+  ],
+  "expected_embedders": [
+    "hashing",
+    "bge",
+    "minilm"
+  ],
+  "missing_embedders": [],
+  "floors": {
+    "hashing": 2.0,
+    "bge": 0.66,
+    "minilm": 0.26
+  },
+  "regression_passed": 3,
+  "regression_total": 3,
+  "regression_skipped": 0,
+  "capability_passed": 2,
+  "capability_total": 9,
+  "capability_measured": 2,
+  "capability_skipped": 0,
+  "errors": 0,
+  "dominant_bar": null
+}

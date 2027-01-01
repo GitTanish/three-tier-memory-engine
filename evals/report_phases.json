@@ -1,0 +1,167 @@
+{
+  "embedder": "BAAI/bge-small-en-v1.5",
+  "min_cosine": 0.66,
+  "phases": [
+    {
+      "phase": "P-write-recall-exact",
+      "kind": "regression",
+      "invariant": "keyword query returns gold at rank 1",
+      "ok": true,
+      "status": "PASS",
+      "metric": 1.0,
+      "detail": "top1='The project uses PostgreSQL for storage.'"
+    },
+    {
+      "phase": "P-paraphrase-recall",
+      "kind": "capability",
+      "invariant": "paraphrase query (no shared content tokens) returns gold at rank 1",
+      "ok": false,
+      "status": "FAIL",
+      "metric": "2/4",
+      "detail": "default local BGE embedder + abstention floor"
+    },
+    {
+      "phase": "P-abstain-empty",
+      "kind": "regression",
+      "invariant": "unmatched query returns no hits (no fabricated matches)",
+      "ok": true,
+      "status": "PASS",
+      "metric": "0 hits",
+      "detail": ""
+    },
+    {
+      "phase": "P-correct-current",
+      "kind": "regression",
+      "invariant": "after correction, recall serves only the current version; stale never appears",
+      "ok": true,
+      "status": "PASS",
+      "metric": "stale_served=0 pg_hits=1",
+      "detail": "hits=['The project uses SQLite.']"
+    },
+    {
+      "phase": "P-history-chain",
+      "kind": "regression",
+      "invariant": "history returns version chain with superseded->active statuses",
+      "ok": true,
+      "status": "PASS",
+      "metric": "superseded->active",
+      "detail": ""
+    },
+    {
+      "phase": "P-derived-stale",
+      "kind": "regression",
+      "invariant": "derived copy of a corrected fact is marked stale and excluded from recall (SCOPE.md:53,84)",
+      "ok": true,
+      "status": "PASS",
+      "metric": "stale",
+      "detail": "b_hits=[]"
+    },
+    {
+      "phase": "P-access-isolation",
+      "kind": "regression",
+      "invariant": "private hidden from B; project visible to member, invisible to non-member C",
+      "ok": true,
+      "status": "PASS",
+      "metric": "b_sees_shared=True c_hits=0",
+      "detail": ""
+    },
+    {
+      "phase": "P-working-lifecycle",
+      "kind": "regression",
+      "invariant": "working scratchpad readable in-session, cleared at end_session, absent next session",
+      "ok": true,
+      "status": "PASS",
+      "metric": "in_session='Move to SQLite' leaked=0",
+      "detail": ""
+    },
+    {
+      "phase": "P-episodic-compress",
+      "kind": "regression",
+      "invariant": "end_session(compress=True) yields a retrievable episode containing session content",
+      "ok": true,
+      "status": "PASS",
+      "metric": "1 episode hits",
+      "detail": "contents=['Session episode: ed7cbb1e-cbdb-43c4-a160-4097e04ca7fb\\nAgent: A\\nProject: P\\nStarted: 2026-12-31T10:20:37.730281+00:00\\nEnded: 2026-12-31T10:20:37.730281+00:00\\n\\nWorking state:\\n- goal: \"Move the project to SQLite\"']"
+    },
+    {
+      "phase": "P-ttl-expiry",
+      "kind": "regression",
+      "invariant": "expired memory excluded from recall; evict_expired marks it EXPIRED",
+      "ok": true,
+      "status": "PASS",
+      "metric": "expired",
+      "detail": "evicted=EvictionResult(working_entries=0, memories=1)"
+    },
+    {
+      "phase": "P-token-budget",
+      "kind": "regression",
+      "invariant": "recall under max_tokens=20 within budget by engine approx AND independent word count",
+      "ok": true,
+      "status": "PASS",
+      "metric": "approx=17 words=13 hits=1",
+      "detail": ""
+    },
+    {
+      "phase": "P-restart-durable",
+      "kind": "regression",
+      "invariant": "fact stored before close is recalled after reopen (same ids)",
+      "ok": true,
+      "status": "PASS",
+      "metric": 1.0,
+      "detail": "top1='The project uses PostgreSQL for storage.'"
+    },
+    {
+      "phase": "P-importance-recency",
+      "kind": "regression",
+      "invariant": "duplicate content: higher importance wins; fresher wins vs 180-day-old higher-importance; old strong match beats fresh weak match",
+      "ok": true,
+      "status": "PASS",
+      "metric": "3/3",
+      "detail": "tie-breaks set against the expected winner"
+    },
+    {
+      "phase": "P-summary-tags-retrieval",
+      "kind": "capability",
+      "invariant": "query terms present only in summary or tags still retrieve the memory",
+      "ok": true,
+      "status": "PASS",
+      "metric": "2/2",
+      "detail": "summary/tags stored but historically ignored by retrieval (notes/07)"
+    },
+    {
+      "phase": "P-mutation-sensitivity",
+      "kind": "regression",
+      "invariant": "injected ranking/budget defects turn standing phases FAIL; restored config passes",
+      "ok": true,
+      "status": "PASS",
+      "metric": {
+        "mutants": {
+          "importance_weight=0": "FAIL",
+          "recency_half_life=1e12": "FAIL",
+          "recency_floor=0.0": "FAIL",
+          "apply_token_budget=noop": "FAIL"
+        },
+        "restored": {
+          "P-importance-recency": "PASS",
+          "P-token-budget": "PASS"
+        }
+      },
+      "detail": "captured mutant runs excluded from RESULTS"
+    },
+    {
+      "phase": "P-scale-latency",
+      "kind": "capability",
+      "invariant": "top1 stays gold at 2,001 memories; median-of-3 latency reported",
+      "ok": true,
+      "status": "PASS",
+      "metric": "565ms",
+      "detail": "median of 3 recalls; full-scan ranking; watch this at 100k"
+    }
+  ],
+  "regression_passed": 13,
+  "regression_total": 13,
+  "capability_passed": 2,
+  "capability_total": 3,
+  "errors": 0,
+  "dominant_bar": null
+}

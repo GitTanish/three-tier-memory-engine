@@ -231,11 +231,11 @@ def test_corrections_stick_across_sessions(engine: MemoryEngine) -> None:
     engine.end_session(agent_id=agent.id, session_id=second.id)
 
     engine.start_session(agent_id=agent.id, project_id=project.id)
-    assert engine.recall(
+    after = engine.recall(
         agent_id=agent.id,
         query="postgresql",
         project_id=project.id,
-    ) == []
+    )
     current = engine.recall(
         agent_id=agent.id,
         query="sqlite",
@@ -244,6 +244,9 @@ def test_corrections_stick_across_sessions(engine: MemoryEngine) -> None:
     history = engine.get_history(agent_id=agent.id, memory_id=corrected.id)
 
     assert [hit.memory.id for hit in before] == [old.id]
+    # Semantic match of the old term may return the current value, never the
+    # superseded version.
+    assert {hit.memory.id for hit in after} <= {corrected.id}
     assert [hit.memory.id for hit in current] == [corrected.id]
     assert [memory.content for memory in history] == [
         "The project uses PostgreSQL.",

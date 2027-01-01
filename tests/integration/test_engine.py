@@ -214,6 +214,33 @@ def test_storing_project_memory_requires_membership(
         )
 
 
+def test_correction_marks_derived_memories_stale(
+    engine: MemoryEngine,
+    store: SqliteMemoryStore,
+) -> None:
+    from memory_engine.models import Provenance, ProvenanceRelation
+
+    owner = engine.register_agent("Agent A")
+    other = engine.register_agent("Agent B")
+    project = engine.create_project("Demo project")
+    engine.add_project_member(project.id, owner.id, ProjectRole.WRITER)
+    engine.add_project_member(project.id, other.id, ProjectRole.WRITER)
+    source = store_memory(
+        engine, owner_id=owner.id, project_id=project.id, scope=AccessScope.PROJECT)
+    derived = store_memory(
+        engine, owner_id=other.id, content="Service config points at PostgreSQL.",
+        project_id=project.id, scope=AccessScope.PROJECT)
+    store.add_provenance(Provenance(
+        memory_id=derived.id, relation=ProvenanceRelation.DERIVED_FROM,
+        source_memory_id=source.id, source_agent_id=other.id))
+
+    engine.correct_memory(source.id, actor_agent_id=owner.id,
+                          content="The project uses SQLite.")
+
+    assert store.get_memory(derived.id).status == MemoryStatus.STALE
+    assert engine.recall(agent_id=other.id, query="postgresql config") == []
+
+
 def test_missing_agent_and_memory_raise_not_found(
     engine: MemoryEngine,
 ) -> None:

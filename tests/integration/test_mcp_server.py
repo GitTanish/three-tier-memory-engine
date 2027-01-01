@@ -30,7 +30,7 @@ def run_server(database: Path, messages: list[dict[str, Any]]) -> list[dict[str,
         capture_output=True,
         text=True,
         env=env,
-        timeout=30,
+        timeout=120,  # first run may download/load the local BGE model
         check=False,
     )
     assert proc.returncode == 0, proc.stderr

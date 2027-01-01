@@ -38,7 +38,7 @@ Agents use a common interface to store, retrieve, correct, share, expire, and co
 
 ## Stack
 
-Python, Pydantic, SQLite, BM25, hashed embeddings, Reciprocal Rank Fusion, pytest. These choices are provisional.
+Python, Pydantic, SQLite, BM25, local BGE embeddings (sentence-transformers; hashing available), Reciprocal Rank Fusion, pytest. These choices are provisional.
 
 ## Try it
 
@@ -95,11 +95,11 @@ print(hits[0].memory.content)
 
 `compress=True` keeps a compact episode of the session and records the real end time. It is opt-in because episodes are project-scoped and can share private working state.
 
-The default embedder matches words, not meaning. Include likely query terms in the memory, or plug in a real `Embedder` later.
+The default embedder is a local BGE model (`BAAI/bge-small-en-v1.5`, downloaded on first use, then cached; set `HF_HUB_OFFLINE=1` to run fully offline). For zero-setup lexical-only operation, pass `HashingEmbedder()` explicitly.
 
 ### MCP (for coding agents)
 
-A stdio MCP server (`python -m memory_engine.mcp_server`, or `memory-engine-mcp` after `pip install .`) exposes three tools: `remember`, `recall`, and `correct`. No extra dependencies. Client config:
+A stdio MCP server (`python -m memory_engine.mcp_server`, or `memory-engine-mcp` after `pip install .`) exposes three tools: `remember`, `recall`, and `correct`. Uses the package dependencies (including the local BGE model). Client config:
 
 ```json
 {
@@ -117,7 +117,7 @@ Env vars: `MEMORY_ENGINE_DB` (default `memory.db`), `MEMORY_ENGINE_AGENT`, `MEMO
 
 ## Limits
 
-- The default embedder is lexical. It does not match paraphrases or synonyms.
+- The default embedder is a local model: first use downloads it (or fails offline if uncached). `HashingEmbedder` is the lexical, zero-setup alternative.
 - There is a stdio MCP server, but no HTTP server or CLI yet.
 - Expiry is enforced only when `evict_expired()` is called.
 - Expired memories are marked, not deleted. There is no purge operation.
@@ -131,4 +131,4 @@ What should be remembered, how it should be represented, how agents share it saf
 
 Work in progress. The core loop works across sessions and restarts: working memory, episodic compression, semantic recall, importance scoring, TTL eviction, corrections with provenance. A stdio MCP server exposes `remember`, `recall`, and `correct` to coding agents.
 
-The embedding is still lexical — it matches words, not meaning — and there is no eval harness yet. Those are the next things. The direction seems right. The hard part is proving the tenth session is actually better than the first.
+The default embedding is now a local BGE model, and there is an eval harness (`evals/`, rationale in `test.md`). The hard part is still proving the tenth session is actually better than the first.

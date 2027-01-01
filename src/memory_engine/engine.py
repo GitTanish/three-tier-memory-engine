@@ -10,7 +10,7 @@ from typing import NamedTuple
 from uuid import UUID
 
 from memory_engine.compression import build_session_episode
-from memory_engine.embeddings import Embedder, HashingEmbedder
+from memory_engine.embeddings import Embedder, SentenceTransformerEmbedder
 from memory_engine.errors import AccessDeniedError, InvalidStateError, NotFoundError
 from memory_engine.models import (
     AccessScope,
@@ -49,7 +49,7 @@ class MemoryEngine:
         embedder: Embedder | None = None,
     ) -> None:
         self._store = store
-        self._embedder = embedder or HashingEmbedder()
+        self._embedder = embedder or SentenceTransformerEmbedder()
         self.working = WorkingScratchpad(store)
 
     def register_agent(self, name: str) -> Agent:
@@ -234,7 +234,7 @@ class MemoryEngine:
             entry = stored.get(memory.id)
             if entry is None or entry[0] != self._embedder.id:
                 self._index_memory(memory)
-                entry = (self._embedder.id, self._embedder.embed(memory.content))
+                entry = (self._embedder.id, self._embedder.embed(memory.search_text))
             embeddings[memory.id] = entry[1]
 
         hits = rank_memories(
@@ -310,6 +310,12 @@ class MemoryEngine:
                 source_excerpt=reason or old.content,
             )
         )
+        # shortcut: direct derived only; transitive chains need a BFS when required
+        for derived_id in self._store.list_derived_memory_ids(old.id):
+            derived = self._store.get_memory(derived_id)
+            if derived is not None and derived.status == MemoryStatus.ACTIVE:
+                self._store.set_memory_status(
+                    derived_id, MemoryStatus.STALE, updated_at=now)
         return new
 
     def compress_session(
@@ -409,7 +415,7 @@ class MemoryEngine:
         self._store.upsert_memory_embedding(
             memory.id,
             self._embedder.id,
-            self._embedder.embed(memory.content),
+            self._embedder.embed(memory.search_text),
         )
 
     def _session_has_content(self, agent_id: UUID, session_id: UUID) -> bool:

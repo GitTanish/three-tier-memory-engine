@@ -73,6 +73,15 @@ class MemoryRecord(BaseModel):
             raise ValueError("project scope requires project_id")
         return self
 
+    @property
+    def search_text(self) -> str:
+        """Text retrieval indexes: content plus summary and tags."""
+        parts = [self.content]
+        if self.summary:
+            parts.append(self.summary)
+        parts.extend(self.tags)
+        return " ".join(parts)
+
     def is_expired(self, at: datetime | None = None) -> bool:
         """Return whether the memory has passed its expiration time."""
         if self.expires_at is None:

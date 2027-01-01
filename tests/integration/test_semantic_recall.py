@@ -120,7 +120,10 @@ def test_recall_excludes_superseded_versions(engine: MemoryEngine) -> None:
         content="The project uses SQLite.",
     )
 
-    assert engine.recall(agent_id=agent.id, query="postgresql") == []
+    # Semantic embeddings may relate the old term to the current value; they
+    # must never serve the superseded version.
+    hits = engine.recall(agent_id=agent.id, query="postgresql")
+    assert old.id not in {hit.memory.id for hit in hits}
     hits = engine.recall(agent_id=agent.id, query="sqlite")
     assert [hit.memory.id for hit in hits] == [new.id]
 
@@ -186,10 +189,14 @@ def test_recall_defaults_to_semantic_tier(engine: MemoryEngine) -> None:
 def test_recall_prefers_importance_then_recency(engine: MemoryEngine) -> None:
     agent = engine.register_agent("Agent A")
     now = datetime.now(UTC)
+    # Explicit ids put the wrong answer first on any tie, so a zeroed-out
+    # importance weight or recency decay fails deterministically instead of
+    # surviving on a random UUID tie-break.
     store_memory(
         engine,
         owner_id=agent.id,
         content="Deploys need approval.",
+        id=UUID(int=1),
         importance=0.1,
         created_at=now,
         updated_at=now,
@@ -198,6 +205,7 @@ def test_recall_prefers_importance_then_recency(engine: MemoryEngine) -> None:
         engine,
         owner_id=agent.id,
         content="Deploys need approval.",
+        id=UUID(int=2),
         importance=0.9,
         created_at=now,
         updated_at=now,
@@ -211,6 +219,8 @@ def test_recall_prefers_importance_then_recency(engine: MemoryEngine) -> None:
         engine,
         owner_id=agent.id,
         content="Rollbacks are manual.",
+        id=UUID(int=3),
+        importance=0.1,
         created_at=now,
         updated_at=now,
     )
@@ -218,6 +228,8 @@ def test_recall_prefers_importance_then_recency(engine: MemoryEngine) -> None:
         engine,
         owner_id=agent.id,
         content="Rollbacks are manual.",
+        id=UUID(int=4),
+        importance=0.9,
         created_at=now - timedelta(days=180),
         updated_at=now - timedelta(days=180),
     )
@@ -225,6 +237,35 @@ def test_recall_prefers_importance_then_recency(engine: MemoryEngine) -> None:
     recency_hits = engine.recall(agent_id=agent.id, query="rollbacks manual")
 
     assert recency_hits[0].memory.id == fresh.id
+
+
+def test_recall_keeps_relevant_old_memory_above_weak_fresh_match(
+    engine: MemoryEngine,
+) -> None:
+    # LoCoMo regression: unbounded recency decay let a fresh weak lexical match
+    # outrank an old strong match. Explicit ids put the old memory first on a tie.
+    agent = engine.register_agent("Agent A")
+    now = datetime.now(UTC)
+    old_relevant = store_memory(
+        engine,
+        owner_id=agent.id,
+        content="The project uses PostgreSQL for storage and analytics.",
+        id=UUID(int=1),
+        created_at=now - timedelta(days=400),
+        updated_at=now - timedelta(days=400),
+    )
+    store_memory(
+        engine,
+        owner_id=agent.id,
+        content="The office storage lockers are cleaned on Fridays.",
+        id=UUID(int=2),
+        created_at=now,
+        updated_at=now,
+    )
+
+    hits = engine.recall(agent_id=agent.id, query="postgresql storage analytics")
+
+    assert hits[0].memory.id == old_relevant.id
 
 
 def test_recall_respects_the_token_budget(engine: MemoryEngine) -> None:
@@ -286,7 +327,7 @@ def test_recall_backfills_missing_embeddings(
 def test_recall_rebuilds_embeddings_from_another_embedder(
     store: SqliteMemoryStore,
 ) -> None:
-    agent = MemoryEngine(store).register_agent("Agent A")
+    agent = MemoryEngine(store, embedder=HashingEmbedder()).register_agent("Agent A")
     old_engine = MemoryEngine(store, embedder=HashingEmbedder(dimension=64))
     memory = old_engine.store_memory(
         MemoryRecord(
@@ -303,6 +344,38 @@ def test_recall_rebuilds_embeddings_from_another_embedder(
     assert store.get_memory_embeddings([memory.id])[memory.id][0] == (
         new_engine._embedder.id
     )
+
+
+def test_recall_matches_summary_and_tags(engine: MemoryEngine) -> None:
+    agent = engine.register_agent("Agent A")
+    by_summary = store_memory(
+        engine, owner_id=agent.id, content="The service was migrated last spring.",
+        summary="Database changed from PostgreSQL to SQLite")
+    by_tags = store_memory(
+        engine, owner_id=agent.id, content="The release train leaves on Thursdays.",
+        tags=["deployment", "pipeline"])
+    store_memory(engine, owner_id=agent.id,
+                 content="The office keeps a database of meeting rooms.")
+
+    assert engine.recall(agent_id=agent.id, query="sqlite database")[0].memory.id == by_summary.id
+    assert engine.recall(agent_id=agent.id, query="deployment pipeline")[0].memory.id == by_tags.id
+
+
+def test_default_embedder_is_local_bge(
+    engine: MemoryEngine,
+    store: SqliteMemoryStore,
+) -> None:
+    agent = engine.register_agent("Agent A")
+    memory = store_memory(
+        engine, owner_id=agent.id, content="The project uses PostgreSQL."
+    )
+
+    hits = engine.recall(agent_id=agent.id, query="postgresql")
+
+    assert hits and hits[0].memory.id == memory.id
+    stored = store.get_memory_embeddings([memory.id])
+    assert stored[memory.id][0] == "BAAI/bge-small-en-v1.5"
+    assert engine.recall(agent_id=agent.id, query="kubernetes") == []
 
 
 def test_recall_rejects_invalid_requests(engine: MemoryEngine) -> None:

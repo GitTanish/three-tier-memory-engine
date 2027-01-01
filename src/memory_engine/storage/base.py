@@ -75,6 +75,8 @@ class MemoryStore(Protocol):
 
     def list_provenance(self, memory_id: UUID) -> list[Provenance]: ...
 
+    def list_derived_memory_ids(self, source_memory_id: UUID) -> list[UUID]: ...
+
     def record_memory_access(
         self,
         memory_ids: Iterable[UUID],

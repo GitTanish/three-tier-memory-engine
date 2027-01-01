@@ -424,6 +424,16 @@ class SqliteMemoryStore:
             for row in rows
         ]
 
+    def list_derived_memory_ids(self, source_memory_id: UUID) -> list[UUID]:
+        rows = self._connection.execute(
+            """
+            SELECT DISTINCT memory_id FROM provenance
+            WHERE relation = ? AND source_memory_id = ?
+            """,
+            (ProvenanceRelation.DERIVED_FROM.value, str(source_memory_id)),
+        ).fetchall()
+        return [UUID(row["memory_id"]) for row in rows]
+
     def record_memory_access(
         self,
         memory_ids: Iterable[UUID],
