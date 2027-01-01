@@ -18,9 +18,10 @@ Out of scope (zero coverage, do not infer): real LLM agent behavior,
 tenth-session improvement, correction recurrence in an agent loop, LoCoMo
 answer generation/QA scoring (only evidence retrieval is measured), semantic
 quality at width beyond 2,000 records, production scale, concurrency/multi-writer
-behavior. The 100%-LLM-free surface is deliberate: everything above the agent
-loop is measurable without an LLM; the agent-loop claims remain UNMEASURED
-until an LLM harness exists.
+behavior. The deterministic surface is deliberate: everything below the
+agent loop is measurable without an LLM. A minimal LLM harness now exists
+(2027-01-01, correction recurrence on 2 scenarios); tenth-session
+improvement and unprompted tool use remain UNMEASURED.
 
 ## Anti-LARP principles
 
@@ -149,6 +150,17 @@ MRR@10, dense hit rate per embedder and category). Default slice first 2
 conversations (`conv-26`, `conv-30`); validation slice via
 `--offset 2 --conversations 2` (`conv-41`, `conv-42`); `--out` selects the
 report file.
+
+### Agent loop (LLM, env-gated) — `evals/eval_agent_loop.py`
+
+1 phase: P-agent-loop-correction-recurrence — seed wrong fact, baseline
+task, user correction, 3 fresh sessions; recurrence/mixed/corrected counts,
+tool use, token usage. Requires `LLM_API_KEY` + `LLM_MODEL` (+ optional
+`LLM_BASE_URL`) for any OpenAI-compatible endpoint; without them it SKIPs
+(never PASS) and writes a SKIP report. `--fake` is plumbing-only
+(scripted LLM, separate report file, not evidence). Writes
+`evals/report_agent_loop.json`. First measured 2027-01-01 (run 3 PASS;
+runs 1–2 FAIL grader artifacts, all preserved in git history).
 
 ## Data provenance
 
@@ -344,6 +356,26 @@ test; `RECENCY_FLOOR=1` fails the old recency test.
   raise the far-abstention floor BGE validated on holdout3. LoCoMo reports
   committed earlier retain a MiniLM column historically; the next LoCoMo
   run (shared `load_embedders`) will report hashing+BGE only.
+- **2027-01-01 — agent-loop correction recurrence measured (3 runs).**
+  New `evals/eval_agent_loop.py` drives a real LLM over stdio MCP: seed
+  wrong fact → baseline task → user correction (agent must `correct`) →
+  3 fresh sessions (new MCP process + conversation). Model: Sarvam
+  `deepseekv4.1-flash-1214` (flash tier chosen over GLM on cost), capped
+  `max_tokens=1024`, `reasoning_effort=low`, 429 backoff (Sarvam rate-limits
+  hard; retries frequent). Cost per run ≈ ₹0.31–0.35 excl. GST
+  (15–17k prompt + 1.7–2k completion tokens). Grader iterated with each run
+  preserved in git history: run 1 FAIL (mixed=3, gofmt caveats counted as
+  asserting tabs), run 2 FAIL (neither×2, sentence-level caveat exclusion
+  suppressed the corrected claim), run 3 (per-mention grader v3) **PASS** —
+  recurrence 0, corrected 6/6 post-correction sessions, `correct` called in
+  both scenarios every run; baselines adopted the seeded wrong facts
+  (recurrence/mixed pre-correction), so the wrong memory was live until
+  corrected. Raw answers in `report_agent_loop.json` confirm the labels.
+  Limits: n=2 scenarios, 1 model, temperature 0, single trial per session,
+  system prompt tells the agent to recall/correct (unprompted use untested),
+  wrong fact harness-seeded (not agent-learned), grader v3 has a disclosed
+  caveat-window blind spot. Direction decision recorded same day: retrieval
+  frozen, SCOPE.md daemon deferred until agent-loop failures demand it.
 
 ## Current measured state (2027-01-01 run, BGE default, floor 0.66)
 
@@ -352,6 +384,9 @@ test; `RECENCY_FLOOR=1` fails the old recency test.
   tabs/PostgreSQL hit at top1). Mutation phase: 4/4 injected defects caught,
   restored config PASS. Scale-latency 732ms median-of-3 @2,000 (BGE default,
   latest run; load-sensitive, was 565ms on 2026-12-31).
+- Agent-loop eval (real LLM, run 3): **PASS** — correction recurrence 0,
+  corrected 6/6 post-correction sessions across 2 scenarios; cost ≈ ₹0.35
+  excl. GST/run (Sarvam flash). Limits in Findings 2027-01-01.
 - Embedder eval: regression **4/4 PASS** on the hashing+BGE matrix
   (MiniLM removed after holdout3 FP — see Findings; its pre-removal numbers
   in that entry are historical). Capability 3/11 PASS, 3 MEASURED, 5 FAIL.
@@ -388,6 +423,8 @@ HF_HUB_OFFLINE=1 PYTHONPATH=src python evals/eval_embedders.py  # writes evals/r
 HF_HUB_OFFLINE=1 PYTHONPATH=src python evals/eval_locomo.py     # dev slice -> evals/report_locomo.json
 HF_HUB_OFFLINE=1 PYTHONPATH=src python evals/eval_locomo.py --offset 2 --conversations 2 \
     --out evals/report_locomo_validation.json                   # validation slice
+LLM_API_KEY=... LLM_MODEL=... LLM_BASE_URL=https://api.sarvam.ai/v2 \
+HF_HUB_OFFLINE=1 PYTHONPATH=src python evals/eval_agent_loop.py  # real LLM; SKIPs without key
 ```
 
 (First use of the default embedder loads/downloads the local BGE model;
@@ -425,8 +462,13 @@ the sentence-transformers dependency; `uv run` itself was not retested.)
    ~10k records (`engine.py` shortcut comment).
 6. **Transitive derived-stale** — only if a phase demonstrates a
    derived-of-derived failure.
-7. **Agent-loop phases (require LLM)** — tenth-session correction
-   recurrence/rediscovery, answer utilization. UNMEASURED until then.
+7. **Agent-loop eval — minimal version done, widen next.** Correction
+   recurrence measured (2 scenarios, 1 model, prompted tool use). Remaining:
+   unprompted-recall variant (no system-prompt encouragement to recall/
+   correct), agent-learned (not harness-seeded) wrong facts, more scenarios
+   and models, rediscovery/turns-to-answer trends across sessions 1→10.
+   Retrieval is frozen (BGE @0.66) and the SCOPE.md HTTP-daemon direction is
+   deferred until this loop shows real failure modes worth infrastructure.
 
 ## Maintenance rules
 

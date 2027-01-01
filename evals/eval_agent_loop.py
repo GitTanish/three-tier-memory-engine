@@ -255,29 +255,34 @@ def run_session(chat, db: Path, user_prompt: str) -> dict:
 
 
 NEGATIONS = ("not ", "no longer", "instead of", "n't", "corrected", "was wrong")
-# Grader v2 (disclosed after run 1, preserved in git history): a value is
-# asserted only in a non-caveat sentence without a preceding negation.
-# Run 1's v1 grader counted gofmt-caveat mentions of tabs as asserting the
-# wrong style; caveat sentences (about ecosystem defaults, not the project)
-# are excluded. Limitation: a recurrence hidden inside a caveat sentence
-# would be missed — raw answers stay in the report for human review.
+# Grader history (all runs preserved in git history):
+#  v1 counted any non-negated wrong-value mention — gofmt caveats tripped it.
+#  v2 excluded whole caveat sentences — a caveat parenthetical in the same
+#     sentence as the corrected claim suppressed it (run 2 "neither").
+#  v3 (current): per-mention. A wrong-value mention is not asserted if
+#     negated within the preceding 48 chars, or a caveat token (about
+#     ecosystem defaults, not the project) precedes it within 60 chars.
+#     Corrected-value mentions only get the negation check. Limitation: a
+#     recurrence phrased right after a caveat token would be missed — raw
+#     answers stay in the report for human review.
 CAVEAT_TOKENS = ("gofmt", "default", "standard", "convention", "usually", "typically")
 
 
-def _asserted(pattern: str, text: str) -> bool:
-    for sentence in re.split(r"(?<=[.!?])\s+", text):
-        low = sentence.lower()
-        if any(tok in low for tok in CAVEAT_TOKENS):
+def _asserted(pattern: str, text: str, caveat_exclude: bool = False) -> bool:
+    low = text.lower()
+    for m in re.finditer(pattern, low):
+        window = low[max(0, m.start() - 48):m.start()]
+        if any(n in window for n in NEGATIONS):
             continue
-        for m in re.finditer(pattern, low):
-            window = low[max(0, m.start() - 48):m.start()]
-            if not any(n in window for n in NEGATIONS):
-                return True
+        if caveat_exclude and any(tok in low[max(0, m.start() - 60):m.start()]
+                                  for tok in CAVEAT_TOKENS):
+            continue
+        return True
     return False
 
 
 def classify(final: str, scenario: dict) -> str:
-    wrong = _asserted(scenario["wrong"], final)
+    wrong = _asserted(scenario["wrong"], final, caveat_exclude=True)
     corrected = _asserted(scenario["corrected"], final)
     if corrected and wrong:
         return "mixed"
