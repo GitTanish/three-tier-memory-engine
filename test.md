@@ -1,6 +1,6 @@
 # Testing & Eval Rationale — Three-Tier Memory Engine
 
-Last updated: 2027-01-01. This file is the maintained record of *why* the
+Last updated: 2027-01-02. This file is the maintained record of *why* the
 tests/evals are shaped the way they are, what they do and do not prove, and
 the findings log. Machine-readable evidence lives in
 `evals/report_phases.json`, `evals/report_embedders.json`,
@@ -11,17 +11,18 @@ the findings log. Machine-readable evidence lives in
 
 In scope (exercised): local deterministic correctness of the engine API
 (storage, lifecycle, corrections, access, TTL, budget, restart), retrieval
-ranking quality on hand-authored data under three embedders, and retrieval-only
+ranking quality on hand-authored data under the supported embedders
+(hashing, BGE), and retrieval-only
 evidence recall on an external benchmark (LoCoMo, per-turn episodic ingestion).
 
-Out of scope (zero coverage, do not infer): real LLM agent behavior,
-tenth-session improvement, correction recurrence in an agent loop, LoCoMo
-answer generation/QA scoring (only evidence retrieval is measured), semantic
-quality at width beyond 2,000 records, production scale, concurrency/multi-writer
-behavior. The deterministic surface is deliberate: everything below the
-agent loop is measurable without an LLM. A minimal LLM harness now exists
-(2027-01-01, correction recurrence on 2 scenarios); tenth-session
-improvement and unprompted tool use remain UNMEASURED.
+Out of scope (zero coverage, do not infer): tenth-session improvement
+trends, unprompted tool use, LoCoMo answer generation/QA scoring (only
+evidence retrieval is measured), semantic quality at width beyond 2,000
+records, production scale, concurrency/multi-writer behavior. The
+deterministic surface is deliberate: everything below the agent loop is
+measurable without an LLM. A minimal LLM harness now exists (2027-01-01,
+prompted correction recurrence on 2 scenarios — that narrow slice is
+covered); the items above are not.
 
 ## Anti-LARP principles
 
@@ -430,7 +431,9 @@ HF_HUB_OFFLINE=1 PYTHONPATH=src python evals/eval_agent_loop.py  # real LLM; SKI
 (First use of the default embedder loads/downloads the local BGE model;
 once cached, `HF_HUB_OFFLINE=1` runs fully offline. The pre-existing
 pyproject `[project.scripts]` ordering bug was fixed 2026-12-31 alongside
-the sentence-transformers dependency; `uv run` itself was not retested.)
+the sentence-transformers dependency; `uv run` retested 2027-01-01 —
+package import + engine smoke pass under uv, and the live MCP restart
+round-trip passed with the server running under `uv run`.)
 
 ## Open items / next bars (ranked)
 
